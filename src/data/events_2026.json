@@ -1,0 +1,4214 @@
+{
+  "events": [
+    {
+      "id": "test-event-001",
+      "title": "Special Event 1",
+      "activity": "Worship Service",
+      "date": "2026-01-01",
+      "end_date": "2026-01-01",
+      "start_time": "10:00",
+      "end_time": "12:00",
+      "venue": "Church Hall 1",
+      "venue_short": "Church Hall 1",
+      "summary": "Community worship and fellowship event 1",
+      "poster": "poster1.jpg",
+      "featuring": [
+        "Team 1"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 1,
+      "source_year": 2026,
+      "source_hash": "20f3cb54c49915d6",
+      "source_ref": "events_2026_row_1"
+    },
+    {
+      "id": "test-event-002",
+      "title": "Bible Study 2",
+      "activity": "Small Group",
+      "date": "2026-01-04",
+      "end_date": "2026-01-04",
+      "start_time": null,
+      "end_time": null,
+      "venue": "Room A",
+      "venue_short": "Room A",
+      "summary": "Weekly bible study discussion",
+      "poster": "poster2.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 2,
+      "source_year": 2026,
+      "source_hash": "9c6add813f22f9aa",
+      "source_ref": "events_2026_row_2"
+    },
+    {
+      "id": "test-event-003",
+      "title": "Prayer Meeting 3",
+      "activity": "Prayer",
+      "date": "2026-01-07",
+      "end_date": "2026-01-07",
+      "start_time": "18:30",
+      "end_time": "19:30",
+      "venue": "Sanctuary",
+      "venue_short": "Sanctuary",
+      "summary": "Corporate prayer session",
+      "poster": null,
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 3,
+      "source_year": 2026,
+      "source_hash": "d654ef707aa024f3",
+      "source_ref": "events_2026_row_3"
+    },
+    {
+      "id": "test-event-004",
+      "title": "Youth Group 4",
+      "activity": "Youth Activity",
+      "date": "2026-01-10",
+      "end_date": "2026-01-10",
+      "start_time": "17:00",
+      "end_time": "19:00",
+      "venue": "Youth Room",
+      "venue_short": "Youth Room",
+      "summary": "Youth group gathering",
+      "poster": "poster4.jpg",
+      "featuring": [
+        "Team 4"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 4,
+      "source_year": 2026,
+      "source_hash": "802f095b8a9259ca",
+      "source_ref": "events_2026_row_4"
+    },
+    {
+      "id": "test-event-005",
+      "title": "Women's Fellowship 5",
+      "activity": "Fellowship",
+      "date": "2026-01-13",
+      "end_date": "2026-01-13",
+      "start_time": "14:00",
+      "end_time": "16:00",
+      "venue": "Ladies Lounge",
+      "venue_short": "Ladies Lounge",
+      "summary": "Women's fellowship meeting",
+      "poster": "poster5.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 5,
+      "source_year": 2026,
+      "source_hash": "c2364c68fa66f350",
+      "source_ref": "events_2026_row_5"
+    },
+    {
+      "id": "test-event-006",
+      "title": "Men's Breakfast 6",
+      "activity": "Meal",
+      "date": "2026-01-16",
+      "end_date": "2026-01-16",
+      "start_time": "08:00",
+      "end_time": "09:30",
+      "venue": "Dining Hall",
+      "venue_short": "Dining Hall",
+      "summary": null,
+      "poster": null,
+      "featuring": null,
+      "sessions": null,
+      "videos": [],
+      "admission": null,
+      "published": false,
+      "sort_order": 6,
+      "source_year": 2026,
+      "source_hash": "c730580cd96c3bbe",
+      "source_ref": "events_2026_row_6"
+    },
+    {
+      "id": "test-event-007",
+      "title": "Community Outreach 7",
+      "activity": "Outreach",
+      "date": "2026-01-19",
+      "end_date": "2026-01-19",
+      "start_time": null,
+      "end_time": null,
+      "venue": null,
+      "venue_short": "Community Center",
+      "summary": "Community service project",
+      "poster": "poster7.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 7,
+      "source_year": 2026,
+      "source_hash": "7d412c45ff35d10f",
+      "source_ref": "events_2026_row_7"
+    },
+    {
+      "id": "test-event-008",
+      "title": "Music Practice 8",
+      "activity": "Rehearsal",
+      "date": "2026-01-22",
+      "end_date": "2026-01-22",
+      "start_time": "16:00",
+      "end_time": "18:00",
+      "venue": null,
+      "venue_short": "Music Suite",
+      "summary": "Choir rehearsal",
+      "poster": "poster8.jpg",
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 8,
+      "source_year": 2026,
+      "source_hash": "057145db949be286",
+      "source_ref": "events_2026_row_8"
+    },
+    {
+      "id": "test-event-009",
+      "title": "Seminar 9",
+      "activity": "Education",
+      "date": "2026-01-25",
+      "end_date": "2026-01-25",
+      "start_time": "09:00",
+      "end_time": "12:00",
+      "venue": "Conference Room",
+      "venue_short": "Conference Room",
+      "summary": null,
+      "poster": "poster9.jpg",
+      "featuring": null,
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 9,
+      "source_year": 2026,
+      "source_hash": "6145515e7e8feb9a",
+      "source_ref": "events_2026_row_9"
+    },
+    {
+      "id": "test-event-010",
+      "title": "Focus Group 10",
+      "activity": "Discussion",
+      "date": "2026-01-28",
+      "end_date": "2026-01-28",
+      "start_time": "19:30",
+      "end_time": "21:00",
+      "venue": "Small Room",
+      "venue_short": "Small Room",
+      "summary": "Focus group discussion",
+      "poster": "poster10.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 10,
+      "source_year": 2026,
+      "source_hash": "c72c597b6bd4c5bf",
+      "source_ref": "events_2026_row_10"
+    },
+    {
+      "id": "test-event-011",
+      "title": "Special Event 11",
+      "activity": "Worship Service",
+      "date": "2026-01-31",
+      "end_date": "2026-01-31",
+      "start_time": "10:00",
+      "end_time": "12:00",
+      "venue": "Church Hall 11",
+      "venue_short": "Church Hall 11",
+      "summary": "Community worship and fellowship event 11",
+      "poster": "poster11.jpg",
+      "featuring": [
+        "Team 1"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 11,
+      "source_year": 2026,
+      "source_hash": "dae15af7105d79a8",
+      "source_ref": "events_2026_row_11"
+    },
+    {
+      "id": "test-event-012",
+      "title": "Bible Study 12",
+      "activity": "Small Group",
+      "date": "2026-02-03",
+      "end_date": "2026-02-03",
+      "start_time": null,
+      "end_time": null,
+      "venue": "Room A",
+      "venue_short": "Room A",
+      "summary": "Weekly bible study discussion",
+      "poster": "poster12.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 12,
+      "source_year": 2026,
+      "source_hash": "6d3586f3c2bd61b2",
+      "source_ref": "events_2026_row_12"
+    },
+    {
+      "id": "test-event-013",
+      "title": "Prayer Meeting 13",
+      "activity": "Prayer",
+      "date": "2026-02-06",
+      "end_date": "2026-02-06",
+      "start_time": "18:30",
+      "end_time": "19:30",
+      "venue": "Sanctuary",
+      "venue_short": "Sanctuary",
+      "summary": "Corporate prayer session",
+      "poster": null,
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 13,
+      "source_year": 2026,
+      "source_hash": "bc5324327b43d77d",
+      "source_ref": "events_2026_row_13"
+    },
+    {
+      "id": "test-event-014",
+      "title": "Youth Group 14",
+      "activity": "Youth Activity",
+      "date": "2026-02-09",
+      "end_date": "2026-02-09",
+      "start_time": "17:00",
+      "end_time": "19:00",
+      "venue": "Youth Room",
+      "venue_short": "Youth Room",
+      "summary": "Youth group gathering",
+      "poster": "poster14.jpg",
+      "featuring": [
+        "Team 4"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 14,
+      "source_year": 2026,
+      "source_hash": "bc04422bcd4024b2",
+      "source_ref": "events_2026_row_14"
+    },
+    {
+      "id": "test-event-015",
+      "title": "Women's Fellowship 15",
+      "activity": "Fellowship",
+      "date": "2026-02-12",
+      "end_date": "2026-02-12",
+      "start_time": "14:00",
+      "end_time": "16:00",
+      "venue": "Ladies Lounge",
+      "venue_short": "Ladies Lounge",
+      "summary": "Women's fellowship meeting",
+      "poster": "poster15.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 15,
+      "source_year": 2026,
+      "source_hash": "1b16b54ba9950ece",
+      "source_ref": "events_2026_row_15"
+    },
+    {
+      "id": "test-event-016",
+      "title": "Men's Breakfast 16",
+      "activity": "Meal",
+      "date": "2026-02-15",
+      "end_date": "2026-02-15",
+      "start_time": "08:00",
+      "end_time": "09:30",
+      "venue": "Dining Hall",
+      "venue_short": "Dining Hall",
+      "summary": null,
+      "poster": null,
+      "featuring": null,
+      "sessions": null,
+      "videos": [],
+      "admission": null,
+      "published": false,
+      "sort_order": 16,
+      "source_year": 2026,
+      "source_hash": "d6d9806798a0c296",
+      "source_ref": "events_2026_row_16"
+    },
+    {
+      "id": "test-event-017",
+      "title": "Community Outreach 17",
+      "activity": "Outreach",
+      "date": "2026-02-18",
+      "end_date": "2026-02-18",
+      "start_time": null,
+      "end_time": null,
+      "venue": null,
+      "venue_short": "Community Center",
+      "summary": "Community service project",
+      "poster": "poster17.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 17,
+      "source_year": 2026,
+      "source_hash": "221fd9cf0c9c2a63",
+      "source_ref": "events_2026_row_17"
+    },
+    {
+      "id": "test-event-018",
+      "title": "Music Practice 18",
+      "activity": "Rehearsal",
+      "date": "2026-02-21",
+      "end_date": "2026-02-21",
+      "start_time": "16:00",
+      "end_time": "18:00",
+      "venue": null,
+      "venue_short": "Music Suite",
+      "summary": "Choir rehearsal",
+      "poster": "poster18.jpg",
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 18,
+      "source_year": 2026,
+      "source_hash": "c5e4950c95eb38a8",
+      "source_ref": "events_2026_row_18"
+    },
+    {
+      "id": "test-event-019",
+      "title": "Seminar 19",
+      "activity": "Education",
+      "date": "2026-02-24",
+      "end_date": "2026-02-24",
+      "start_time": "09:00",
+      "end_time": "12:00",
+      "venue": "Conference Room",
+      "venue_short": "Conference Room",
+      "summary": null,
+      "poster": "poster19.jpg",
+      "featuring": null,
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 19,
+      "source_year": 2026,
+      "source_hash": "da9c0c5691063565",
+      "source_ref": "events_2026_row_19"
+    },
+    {
+      "id": "test-event-020",
+      "title": "Focus Group 20",
+      "activity": "Discussion",
+      "date": "2026-02-27",
+      "end_date": "2026-02-27",
+      "start_time": "19:30",
+      "end_time": "21:00",
+      "venue": "Small Room",
+      "venue_short": "Small Room",
+      "summary": "Focus group discussion",
+      "poster": "poster20.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 20,
+      "source_year": 2026,
+      "source_hash": "717912572ac47bb5",
+      "source_ref": "events_2026_row_20"
+    },
+    {
+      "id": "test-event-021",
+      "title": "Special Event 21",
+      "activity": "Worship Service",
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "start_time": "10:00",
+      "end_time": "12:00",
+      "venue": "Church Hall 21",
+      "venue_short": "Church Hall 21",
+      "summary": "Community worship and fellowship event 21",
+      "poster": "poster21.jpg",
+      "featuring": [
+        "Team 1"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 21,
+      "source_year": 2026,
+      "source_hash": "e7312f231f9d9871",
+      "source_ref": "events_2026_row_21"
+    },
+    {
+      "id": "test-event-022",
+      "title": "Bible Study 22",
+      "activity": "Small Group",
+      "date": "2026-03-05",
+      "end_date": "2026-03-05",
+      "start_time": null,
+      "end_time": null,
+      "venue": "Room A",
+      "venue_short": "Room A",
+      "summary": "Weekly bible study discussion",
+      "poster": "poster22.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 22,
+      "source_year": 2026,
+      "source_hash": "5c14d41b3471725d",
+      "source_ref": "events_2026_row_22"
+    },
+    {
+      "id": "test-event-023",
+      "title": "Prayer Meeting 23",
+      "activity": "Prayer",
+      "date": "2026-03-08",
+      "end_date": "2026-03-08",
+      "start_time": "18:30",
+      "end_time": "19:30",
+      "venue": "Sanctuary",
+      "venue_short": "Sanctuary",
+      "summary": "Corporate prayer session",
+      "poster": null,
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 23,
+      "source_year": 2026,
+      "source_hash": "5ac8eca90dd80fcd",
+      "source_ref": "events_2026_row_23"
+    },
+    {
+      "id": "test-event-024",
+      "title": "Youth Group 24",
+      "activity": "Youth Activity",
+      "date": "2026-03-11",
+      "end_date": "2026-03-11",
+      "start_time": "17:00",
+      "end_time": "19:00",
+      "venue": "Youth Room",
+      "venue_short": "Youth Room",
+      "summary": "Youth group gathering",
+      "poster": "poster24.jpg",
+      "featuring": [
+        "Team 4"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 24,
+      "source_year": 2026,
+      "source_hash": "5e04ee8a045b81ea",
+      "source_ref": "events_2026_row_24"
+    },
+    {
+      "id": "test-event-025",
+      "title": "Women's Fellowship 25",
+      "activity": "Fellowship",
+      "date": "2026-03-14",
+      "end_date": "2026-03-14",
+      "start_time": "14:00",
+      "end_time": "16:00",
+      "venue": "Ladies Lounge",
+      "venue_short": "Ladies Lounge",
+      "summary": "Women's fellowship meeting",
+      "poster": "poster25.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 25,
+      "source_year": 2026,
+      "source_hash": "a9fadc98c2d56821",
+      "source_ref": "events_2026_row_25"
+    },
+    {
+      "id": "test-event-026",
+      "title": "Men's Breakfast 26",
+      "activity": "Meal",
+      "date": "2026-03-17",
+      "end_date": "2026-03-17",
+      "start_time": "08:00",
+      "end_time": "09:30",
+      "venue": "Dining Hall",
+      "venue_short": "Dining Hall",
+      "summary": null,
+      "poster": null,
+      "featuring": null,
+      "sessions": null,
+      "videos": [],
+      "admission": null,
+      "published": false,
+      "sort_order": 26,
+      "source_year": 2026,
+      "source_hash": "8c07c759514d38e5",
+      "source_ref": "events_2026_row_26"
+    },
+    {
+      "id": "test-event-027",
+      "title": "Community Outreach 27",
+      "activity": "Outreach",
+      "date": "2026-03-20",
+      "end_date": "2026-03-20",
+      "start_time": null,
+      "end_time": null,
+      "venue": null,
+      "venue_short": "Community Center",
+      "summary": "Community service project",
+      "poster": "poster27.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 27,
+      "source_year": 2026,
+      "source_hash": "f489079981a6ecaf",
+      "source_ref": "events_2026_row_27"
+    },
+    {
+      "id": "test-event-028",
+      "title": "Music Practice 28",
+      "activity": "Rehearsal",
+      "date": "2026-03-23",
+      "end_date": "2026-03-23",
+      "start_time": "16:00",
+      "end_time": "18:00",
+      "venue": null,
+      "venue_short": "Music Suite",
+      "summary": "Choir rehearsal",
+      "poster": "poster28.jpg",
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 28,
+      "source_year": 2026,
+      "source_hash": "1a26865cf5dbc872",
+      "source_ref": "events_2026_row_28"
+    },
+    {
+      "id": "test-event-029",
+      "title": "Seminar 29",
+      "activity": "Education",
+      "date": "2026-03-26",
+      "end_date": "2026-03-26",
+      "start_time": "09:00",
+      "end_time": "12:00",
+      "venue": "Conference Room",
+      "venue_short": "Conference Room",
+      "summary": null,
+      "poster": "poster29.jpg",
+      "featuring": null,
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 29,
+      "source_year": 2026,
+      "source_hash": "f54115004d5a6a37",
+      "source_ref": "events_2026_row_29"
+    },
+    {
+      "id": "test-event-030",
+      "title": "Focus Group 30",
+      "activity": "Discussion",
+      "date": "2026-03-29",
+      "end_date": "2026-03-29",
+      "start_time": "19:30",
+      "end_time": "21:00",
+      "venue": "Small Room",
+      "venue_short": "Small Room",
+      "summary": "Focus group discussion",
+      "poster": "poster30.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 30,
+      "source_year": 2026,
+      "source_hash": "5907293ef5d9836b",
+      "source_ref": "events_2026_row_30"
+    },
+    {
+      "id": "test-event-031",
+      "title": "Special Event 31",
+      "activity": "Worship Service",
+      "date": "2026-04-01",
+      "end_date": "2026-04-01",
+      "start_time": "10:00",
+      "end_time": "12:00",
+      "venue": "Church Hall 31",
+      "venue_short": "Church Hall 31",
+      "summary": "Community worship and fellowship event 31",
+      "poster": "poster31.jpg",
+      "featuring": [
+        "Team 1"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 31,
+      "source_year": 2026,
+      "source_hash": "dddbbbe8b05d8626",
+      "source_ref": "events_2026_row_31"
+    },
+    {
+      "id": "test-event-032",
+      "title": "Bible Study 32",
+      "activity": "Small Group",
+      "date": "2026-04-04",
+      "end_date": "2026-04-04",
+      "start_time": null,
+      "end_time": null,
+      "venue": "Room A",
+      "venue_short": "Room A",
+      "summary": "Weekly bible study discussion",
+      "poster": "poster32.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 32,
+      "source_year": 2026,
+      "source_hash": "b430449614cd8503",
+      "source_ref": "events_2026_row_32"
+    },
+    {
+      "id": "test-event-033",
+      "title": "Prayer Meeting 33",
+      "activity": "Prayer",
+      "date": "2026-04-07",
+      "end_date": "2026-04-07",
+      "start_time": "18:30",
+      "end_time": "19:30",
+      "venue": "Sanctuary",
+      "venue_short": "Sanctuary",
+      "summary": "Corporate prayer session",
+      "poster": null,
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 33,
+      "source_year": 2026,
+      "source_hash": "bd7f82363a30429c",
+      "source_ref": "events_2026_row_33"
+    },
+    {
+      "id": "test-event-034",
+      "title": "Youth Group 34",
+      "activity": "Youth Activity",
+      "date": "2026-04-10",
+      "end_date": "2026-04-10",
+      "start_time": "17:00",
+      "end_time": "19:00",
+      "venue": "Youth Room",
+      "venue_short": "Youth Room",
+      "summary": "Youth group gathering",
+      "poster": "poster34.jpg",
+      "featuring": [
+        "Team 4"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 34,
+      "source_year": 2026,
+      "source_hash": "128510f03414f9b7",
+      "source_ref": "events_2026_row_34"
+    },
+    {
+      "id": "test-event-035",
+      "title": "Women's Fellowship 35",
+      "activity": "Fellowship",
+      "date": "2026-04-13",
+      "end_date": "2026-04-13",
+      "start_time": "14:00",
+      "end_time": "16:00",
+      "venue": "Ladies Lounge",
+      "venue_short": "Ladies Lounge",
+      "summary": "Women's fellowship meeting",
+      "poster": "poster35.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 35,
+      "source_year": 2026,
+      "source_hash": "97bbf14412607f12",
+      "source_ref": "events_2026_row_35"
+    },
+    {
+      "id": "test-event-036",
+      "title": "Men's Breakfast 36",
+      "activity": "Meal",
+      "date": "2026-04-16",
+      "end_date": "2026-04-16",
+      "start_time": "08:00",
+      "end_time": "09:30",
+      "venue": "Dining Hall",
+      "venue_short": "Dining Hall",
+      "summary": null,
+      "poster": null,
+      "featuring": null,
+      "sessions": null,
+      "videos": [],
+      "admission": null,
+      "published": false,
+      "sort_order": 36,
+      "source_year": 2026,
+      "source_hash": "224509ca76a5a42b",
+      "source_ref": "events_2026_row_36"
+    },
+    {
+      "id": "test-event-037",
+      "title": "Community Outreach 37",
+      "activity": "Outreach",
+      "date": "2026-04-19",
+      "end_date": "2026-04-19",
+      "start_time": null,
+      "end_time": null,
+      "venue": null,
+      "venue_short": "Community Center",
+      "summary": "Community service project",
+      "poster": "poster37.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 37,
+      "source_year": 2026,
+      "source_hash": "1ee3c2a173096482",
+      "source_ref": "events_2026_row_37"
+    },
+    {
+      "id": "test-event-038",
+      "title": "Music Practice 38",
+      "activity": "Rehearsal",
+      "date": "2026-04-22",
+      "end_date": "2026-04-22",
+      "start_time": "16:00",
+      "end_time": "18:00",
+      "venue": null,
+      "venue_short": "Music Suite",
+      "summary": "Choir rehearsal",
+      "poster": "poster38.jpg",
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 38,
+      "source_year": 2026,
+      "source_hash": "399221363cfeb204",
+      "source_ref": "events_2026_row_38"
+    },
+    {
+      "id": "test-event-039",
+      "title": "Seminar 39",
+      "activity": "Education",
+      "date": "2026-04-25",
+      "end_date": "2026-04-25",
+      "start_time": "09:00",
+      "end_time": "12:00",
+      "venue": "Conference Room",
+      "venue_short": "Conference Room",
+      "summary": null,
+      "poster": "poster39.jpg",
+      "featuring": null,
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 39,
+      "source_year": 2026,
+      "source_hash": "1a18c02f540904a9",
+      "source_ref": "events_2026_row_39"
+    },
+    {
+      "id": "test-event-040",
+      "title": "Focus Group 40",
+      "activity": "Discussion",
+      "date": "2026-04-28",
+      "end_date": "2026-04-28",
+      "start_time": "19:30",
+      "end_time": "21:00",
+      "venue": "Small Room",
+      "venue_short": "Small Room",
+      "summary": "Focus group discussion",
+      "poster": "poster40.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 40,
+      "source_year": 2026,
+      "source_hash": "bb7224f84a254e52",
+      "source_ref": "events_2026_row_40"
+    },
+    {
+      "id": "test-event-041",
+      "title": "Special Event 41",
+      "activity": "Worship Service",
+      "date": "2026-05-01",
+      "end_date": "2026-05-01",
+      "start_time": "10:00",
+      "end_time": "12:00",
+      "venue": "Church Hall 41",
+      "venue_short": "Church Hall 41",
+      "summary": "Community worship and fellowship event 41",
+      "poster": "poster41.jpg",
+      "featuring": [
+        "Team 1"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 41,
+      "source_year": 2026,
+      "source_hash": "a75a798f0837c1fd",
+      "source_ref": "events_2026_row_41"
+    },
+    {
+      "id": "test-event-042",
+      "title": "Bible Study 42",
+      "activity": "Small Group",
+      "date": "2026-05-04",
+      "end_date": "2026-05-04",
+      "start_time": null,
+      "end_time": null,
+      "venue": "Room A",
+      "venue_short": "Room A",
+      "summary": "Weekly bible study discussion",
+      "poster": "poster42.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 42,
+      "source_year": 2026,
+      "source_hash": "c317867972847200",
+      "source_ref": "events_2026_row_42"
+    },
+    {
+      "id": "test-event-043",
+      "title": "Prayer Meeting 43",
+      "activity": "Prayer",
+      "date": "2026-05-07",
+      "end_date": "2026-05-07",
+      "start_time": "18:30",
+      "end_time": "19:30",
+      "venue": "Sanctuary",
+      "venue_short": "Sanctuary",
+      "summary": "Corporate prayer session",
+      "poster": null,
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 43,
+      "source_year": 2026,
+      "source_hash": "14e1e51a3fa4b240",
+      "source_ref": "events_2026_row_43"
+    },
+    {
+      "id": "test-event-044",
+      "title": "Youth Group 44",
+      "activity": "Youth Activity",
+      "date": "2026-05-10",
+      "end_date": "2026-05-10",
+      "start_time": "17:00",
+      "end_time": "19:00",
+      "venue": "Youth Room",
+      "venue_short": "Youth Room",
+      "summary": "Youth group gathering",
+      "poster": "poster44.jpg",
+      "featuring": [
+        "Team 4"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 44,
+      "source_year": 2026,
+      "source_hash": "6b1853ff8220e575",
+      "source_ref": "events_2026_row_44"
+    },
+    {
+      "id": "test-event-045",
+      "title": "Women's Fellowship 45",
+      "activity": "Fellowship",
+      "date": "2026-05-13",
+      "end_date": "2026-05-13",
+      "start_time": "14:00",
+      "end_time": "16:00",
+      "venue": "Ladies Lounge",
+      "venue_short": "Ladies Lounge",
+      "summary": "Women's fellowship meeting",
+      "poster": "poster45.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 45,
+      "source_year": 2026,
+      "source_hash": "c2eb086dd51fe5e8",
+      "source_ref": "events_2026_row_45"
+    },
+    {
+      "id": "test-event-046",
+      "title": "Men's Breakfast 46",
+      "activity": "Meal",
+      "date": "2026-05-16",
+      "end_date": "2026-05-16",
+      "start_time": "08:00",
+      "end_time": "09:30",
+      "venue": "Dining Hall",
+      "venue_short": "Dining Hall",
+      "summary": null,
+      "poster": null,
+      "featuring": null,
+      "sessions": null,
+      "videos": [],
+      "admission": null,
+      "published": false,
+      "sort_order": 46,
+      "source_year": 2026,
+      "source_hash": "3f57a7810241e35d",
+      "source_ref": "events_2026_row_46"
+    },
+    {
+      "id": "test-event-047",
+      "title": "Community Outreach 47",
+      "activity": "Outreach",
+      "date": "2026-05-19",
+      "end_date": "2026-05-19",
+      "start_time": null,
+      "end_time": null,
+      "venue": null,
+      "venue_short": "Community Center",
+      "summary": "Community service project",
+      "poster": "poster47.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 47,
+      "source_year": 2026,
+      "source_hash": "8f1dbc71b4ef8332",
+      "source_ref": "events_2026_row_47"
+    },
+    {
+      "id": "test-event-048",
+      "title": "Music Practice 48",
+      "activity": "Rehearsal",
+      "date": "2026-05-22",
+      "end_date": "2026-05-22",
+      "start_time": "16:00",
+      "end_time": "18:00",
+      "venue": null,
+      "venue_short": "Music Suite",
+      "summary": "Choir rehearsal",
+      "poster": "poster48.jpg",
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 48,
+      "source_year": 2026,
+      "source_hash": "68c1293f6aadfd82",
+      "source_ref": "events_2026_row_48"
+    },
+    {
+      "id": "test-event-049",
+      "title": "Seminar 49",
+      "activity": "Education",
+      "date": "2026-05-25",
+      "end_date": "2026-05-25",
+      "start_time": "09:00",
+      "end_time": "12:00",
+      "venue": "Conference Room",
+      "venue_short": "Conference Room",
+      "summary": null,
+      "poster": "poster49.jpg",
+      "featuring": null,
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 49,
+      "source_year": 2026,
+      "source_hash": "bfc2e277d141ad34",
+      "source_ref": "events_2026_row_49"
+    },
+    {
+      "id": "test-event-050",
+      "title": "Focus Group 50",
+      "activity": "Discussion",
+      "date": "2026-05-28",
+      "end_date": "2026-05-28",
+      "start_time": "19:30",
+      "end_time": "21:00",
+      "venue": "Small Room",
+      "venue_short": "Small Room",
+      "summary": "Focus group discussion",
+      "poster": "poster50.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 50,
+      "source_year": 2026,
+      "source_hash": "aa74ed4b46aaaefe",
+      "source_ref": "events_2026_row_50"
+    },
+    {
+      "id": "test-event-051",
+      "title": "Special Event 51",
+      "activity": "Worship Service",
+      "date": "2026-05-31",
+      "end_date": "2026-05-31",
+      "start_time": "10:00",
+      "end_time": "12:00",
+      "venue": "Church Hall 51",
+      "venue_short": "Church Hall 51",
+      "summary": "Community worship and fellowship event 51",
+      "poster": "poster51.jpg",
+      "featuring": [
+        "Team 1"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 51,
+      "source_year": 2026,
+      "source_hash": "a36da8211585f38f",
+      "source_ref": "events_2026_row_51"
+    },
+    {
+      "id": "test-event-052",
+      "title": "Bible Study 52",
+      "activity": "Small Group",
+      "date": "2026-06-03",
+      "end_date": "2026-06-03",
+      "start_time": null,
+      "end_time": null,
+      "venue": "Room A",
+      "venue_short": "Room A",
+      "summary": "Weekly bible study discussion",
+      "poster": "poster52.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 52,
+      "source_year": 2026,
+      "source_hash": "27c963b0487ed988",
+      "source_ref": "events_2026_row_52"
+    },
+    {
+      "id": "test-event-053",
+      "title": "Prayer Meeting 53",
+      "activity": "Prayer",
+      "date": "2026-06-06",
+      "end_date": "2026-06-06",
+      "start_time": "18:30",
+      "end_time": "19:30",
+      "venue": "Sanctuary",
+      "venue_short": "Sanctuary",
+      "summary": "Corporate prayer session",
+      "poster": null,
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 53,
+      "source_year": 2026,
+      "source_hash": "d12c42f0ca308ba2",
+      "source_ref": "events_2026_row_53"
+    },
+    {
+      "id": "test-event-054",
+      "title": "Youth Group 54",
+      "activity": "Youth Activity",
+      "date": "2026-06-09",
+      "end_date": "2026-06-09",
+      "start_time": "17:00",
+      "end_time": "19:00",
+      "venue": "Youth Room",
+      "venue_short": "Youth Room",
+      "summary": "Youth group gathering",
+      "poster": "poster54.jpg",
+      "featuring": [
+        "Team 4"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 54,
+      "source_year": 2026,
+      "source_hash": "d1d7f71eef2d5662",
+      "source_ref": "events_2026_row_54"
+    },
+    {
+      "id": "test-event-055",
+      "title": "Women's Fellowship 55",
+      "activity": "Fellowship",
+      "date": "2026-06-12",
+      "end_date": "2026-06-12",
+      "start_time": "14:00",
+      "end_time": "16:00",
+      "venue": "Ladies Lounge",
+      "venue_short": "Ladies Lounge",
+      "summary": "Women's fellowship meeting",
+      "poster": "poster55.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 55,
+      "source_year": 2026,
+      "source_hash": "733d3af25615876e",
+      "source_ref": "events_2026_row_55"
+    },
+    {
+      "id": "test-event-056",
+      "title": "Men's Breakfast 56",
+      "activity": "Meal",
+      "date": "2026-06-15",
+      "end_date": "2026-06-15",
+      "start_time": "08:00",
+      "end_time": "09:30",
+      "venue": "Dining Hall",
+      "venue_short": "Dining Hall",
+      "summary": null,
+      "poster": null,
+      "featuring": null,
+      "sessions": null,
+      "videos": [],
+      "admission": null,
+      "published": false,
+      "sort_order": 56,
+      "source_year": 2026,
+      "source_hash": "06fbd0169ad0b562",
+      "source_ref": "events_2026_row_56"
+    },
+    {
+      "id": "test-event-057",
+      "title": "Community Outreach 57",
+      "activity": "Outreach",
+      "date": "2026-06-18",
+      "end_date": "2026-06-18",
+      "start_time": null,
+      "end_time": null,
+      "venue": null,
+      "venue_short": "Community Center",
+      "summary": "Community service project",
+      "poster": "poster57.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 57,
+      "source_year": 2026,
+      "source_hash": "1e61d75e76c4a6c4",
+      "source_ref": "events_2026_row_57"
+    },
+    {
+      "id": "test-event-058",
+      "title": "Music Practice 58",
+      "activity": "Rehearsal",
+      "date": "2026-06-21",
+      "end_date": "2026-06-21",
+      "start_time": "16:00",
+      "end_time": "18:00",
+      "venue": null,
+      "venue_short": "Music Suite",
+      "summary": "Choir rehearsal",
+      "poster": "poster58.jpg",
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 58,
+      "source_year": 2026,
+      "source_hash": "c69f64b2671417f5",
+      "source_ref": "events_2026_row_58"
+    },
+    {
+      "id": "test-event-059",
+      "title": "Seminar 59",
+      "activity": "Education",
+      "date": "2026-06-24",
+      "end_date": "2026-06-24",
+      "start_time": "09:00",
+      "end_time": "12:00",
+      "venue": "Conference Room",
+      "venue_short": "Conference Room",
+      "summary": null,
+      "poster": "poster59.jpg",
+      "featuring": null,
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 59,
+      "source_year": 2026,
+      "source_hash": "9ea7889e8287f0ec",
+      "source_ref": "events_2026_row_59"
+    },
+    {
+      "id": "test-event-060",
+      "title": "Focus Group 60",
+      "activity": "Discussion",
+      "date": "2026-06-27",
+      "end_date": "2026-06-27",
+      "start_time": "19:30",
+      "end_time": "21:00",
+      "venue": "Small Room",
+      "venue_short": "Small Room",
+      "summary": "Focus group discussion",
+      "poster": "poster60.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 60,
+      "source_year": 2026,
+      "source_hash": "a5d37c804cc329b7",
+      "source_ref": "events_2026_row_60"
+    },
+    {
+      "id": "test-event-061",
+      "title": "Special Event 61",
+      "activity": "Worship Service",
+      "date": "2026-06-30",
+      "end_date": "2026-06-30",
+      "start_time": "10:00",
+      "end_time": "12:00",
+      "venue": "Church Hall 61",
+      "venue_short": "Church Hall 61",
+      "summary": "Community worship and fellowship event 61",
+      "poster": "poster61.jpg",
+      "featuring": [
+        "Team 1"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 61,
+      "source_year": 2026,
+      "source_hash": "3a6921bbab0160ff",
+      "source_ref": "events_2026_row_61"
+    },
+    {
+      "id": "test-event-062",
+      "title": "Bible Study 62",
+      "activity": "Small Group",
+      "date": "2026-07-03",
+      "end_date": "2026-07-03",
+      "start_time": null,
+      "end_time": null,
+      "venue": "Room A",
+      "venue_short": "Room A",
+      "summary": "Weekly bible study discussion",
+      "poster": "poster62.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 62,
+      "source_year": 2026,
+      "source_hash": "9f3d3cd495f6359d",
+      "source_ref": "events_2026_row_62"
+    },
+    {
+      "id": "test-event-063",
+      "title": "Prayer Meeting 63",
+      "activity": "Prayer",
+      "date": "2026-07-06",
+      "end_date": "2026-07-06",
+      "start_time": "18:30",
+      "end_time": "19:30",
+      "venue": "Sanctuary",
+      "venue_short": "Sanctuary",
+      "summary": "Corporate prayer session",
+      "poster": null,
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 63,
+      "source_year": 2026,
+      "source_hash": "4f071b48d47f1408",
+      "source_ref": "events_2026_row_63"
+    },
+    {
+      "id": "test-event-064",
+      "title": "Youth Group 64",
+      "activity": "Youth Activity",
+      "date": "2026-07-09",
+      "end_date": "2026-07-09",
+      "start_time": "17:00",
+      "end_time": "19:00",
+      "venue": "Youth Room",
+      "venue_short": "Youth Room",
+      "summary": "Youth group gathering",
+      "poster": "poster64.jpg",
+      "featuring": [
+        "Team 4"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 64,
+      "source_year": 2026,
+      "source_hash": "7d0c1e60a26f442a",
+      "source_ref": "events_2026_row_64"
+    },
+    {
+      "id": "test-event-065",
+      "title": "Women's Fellowship 65",
+      "activity": "Fellowship",
+      "date": "2026-07-12",
+      "end_date": "2026-07-12",
+      "start_time": "14:00",
+      "end_time": "16:00",
+      "venue": "Ladies Lounge",
+      "venue_short": "Ladies Lounge",
+      "summary": "Women's fellowship meeting",
+      "poster": "poster65.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 65,
+      "source_year": 2026,
+      "source_hash": "8ac78ecb4f90fe02",
+      "source_ref": "events_2026_row_65"
+    },
+    {
+      "id": "test-event-066",
+      "title": "Men's Breakfast 66",
+      "activity": "Meal",
+      "date": "2026-07-15",
+      "end_date": "2026-07-15",
+      "start_time": "08:00",
+      "end_time": "09:30",
+      "venue": "Dining Hall",
+      "venue_short": "Dining Hall",
+      "summary": null,
+      "poster": null,
+      "featuring": null,
+      "sessions": null,
+      "videos": [],
+      "admission": null,
+      "published": false,
+      "sort_order": 66,
+      "source_year": 2026,
+      "source_hash": "c5b4495c7a2b3b62",
+      "source_ref": "events_2026_row_66"
+    },
+    {
+      "id": "test-event-067",
+      "title": "Community Outreach 67",
+      "activity": "Outreach",
+      "date": "2026-07-18",
+      "end_date": "2026-07-18",
+      "start_time": null,
+      "end_time": null,
+      "venue": null,
+      "venue_short": "Community Center",
+      "summary": "Community service project",
+      "poster": "poster67.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 67,
+      "source_year": 2026,
+      "source_hash": "eb303599773c8759",
+      "source_ref": "events_2026_row_67"
+    },
+    {
+      "id": "test-event-068",
+      "title": "Music Practice 68",
+      "activity": "Rehearsal",
+      "date": "2026-07-21",
+      "end_date": "2026-07-21",
+      "start_time": "16:00",
+      "end_time": "18:00",
+      "venue": null,
+      "venue_short": "Music Suite",
+      "summary": "Choir rehearsal",
+      "poster": "poster68.jpg",
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 68,
+      "source_year": 2026,
+      "source_hash": "be52eb204599fd97",
+      "source_ref": "events_2026_row_68"
+    },
+    {
+      "id": "test-event-069",
+      "title": "Seminar 69",
+      "activity": "Education",
+      "date": "2026-07-24",
+      "end_date": "2026-07-24",
+      "start_time": "09:00",
+      "end_time": "12:00",
+      "venue": "Conference Room",
+      "venue_short": "Conference Room",
+      "summary": null,
+      "poster": "poster69.jpg",
+      "featuring": null,
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 69,
+      "source_year": 2026,
+      "source_hash": "e19d1aed9bb94235",
+      "source_ref": "events_2026_row_69"
+    },
+    {
+      "id": "test-event-070",
+      "title": "Focus Group 70",
+      "activity": "Discussion",
+      "date": "2026-07-27",
+      "end_date": "2026-07-27",
+      "start_time": "19:30",
+      "end_time": "21:00",
+      "venue": "Small Room",
+      "venue_short": "Small Room",
+      "summary": "Focus group discussion",
+      "poster": "poster70.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 70,
+      "source_year": 2026,
+      "source_hash": "0a33568c2da6df8a",
+      "source_ref": "events_2026_row_70"
+    },
+    {
+      "id": "test-event-071",
+      "title": "Special Event 71",
+      "activity": "Worship Service",
+      "date": "2026-07-30",
+      "end_date": "2026-07-30",
+      "start_time": "10:00",
+      "end_time": "12:00",
+      "venue": "Church Hall 71",
+      "venue_short": "Church Hall 71",
+      "summary": "Community worship and fellowship event 71",
+      "poster": "poster71.jpg",
+      "featuring": [
+        "Team 1"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 71,
+      "source_year": 2026,
+      "source_hash": "f16a3d218af4044f",
+      "source_ref": "events_2026_row_71"
+    },
+    {
+      "id": "test-event-072",
+      "title": "Bible Study 72",
+      "activity": "Small Group",
+      "date": "2026-08-02",
+      "end_date": "2026-08-02",
+      "start_time": null,
+      "end_time": null,
+      "venue": "Room A",
+      "venue_short": "Room A",
+      "summary": "Weekly bible study discussion",
+      "poster": "poster72.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 72,
+      "source_year": 2026,
+      "source_hash": "3ddb4e80a357a114",
+      "source_ref": "events_2026_row_72"
+    },
+    {
+      "id": "test-event-073",
+      "title": "Prayer Meeting 73",
+      "activity": "Prayer",
+      "date": "2026-08-05",
+      "end_date": "2026-08-05",
+      "start_time": "18:30",
+      "end_time": "19:30",
+      "venue": "Sanctuary",
+      "venue_short": "Sanctuary",
+      "summary": "Corporate prayer session",
+      "poster": null,
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 73,
+      "source_year": 2026,
+      "source_hash": "b4c70da0db1d8eab",
+      "source_ref": "events_2026_row_73"
+    },
+    {
+      "id": "test-event-074",
+      "title": "Youth Group 74",
+      "activity": "Youth Activity",
+      "date": "2026-08-08",
+      "end_date": "2026-08-08",
+      "start_time": "17:00",
+      "end_time": "19:00",
+      "venue": "Youth Room",
+      "venue_short": "Youth Room",
+      "summary": "Youth group gathering",
+      "poster": "poster74.jpg",
+      "featuring": [
+        "Team 4"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 74,
+      "source_year": 2026,
+      "source_hash": "901459d183be1b3e",
+      "source_ref": "events_2026_row_74"
+    },
+    {
+      "id": "test-event-075",
+      "title": "Women's Fellowship 75",
+      "activity": "Fellowship",
+      "date": "2026-08-11",
+      "end_date": "2026-08-11",
+      "start_time": "14:00",
+      "end_time": "16:00",
+      "venue": "Ladies Lounge",
+      "venue_short": "Ladies Lounge",
+      "summary": "Women's fellowship meeting",
+      "poster": "poster75.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 75,
+      "source_year": 2026,
+      "source_hash": "c32489618b5130ff",
+      "source_ref": "events_2026_row_75"
+    },
+    {
+      "id": "test-event-076",
+      "title": "Men's Breakfast 76",
+      "activity": "Meal",
+      "date": "2026-08-14",
+      "end_date": "2026-08-14",
+      "start_time": "08:00",
+      "end_time": "09:30",
+      "venue": "Dining Hall",
+      "venue_short": "Dining Hall",
+      "summary": null,
+      "poster": null,
+      "featuring": null,
+      "sessions": null,
+      "videos": [],
+      "admission": null,
+      "published": false,
+      "sort_order": 76,
+      "source_year": 2026,
+      "source_hash": "16017637ba9a3a8e",
+      "source_ref": "events_2026_row_76"
+    },
+    {
+      "id": "test-event-077",
+      "title": "Community Outreach 77",
+      "activity": "Outreach",
+      "date": "2026-08-17",
+      "end_date": "2026-08-17",
+      "start_time": null,
+      "end_time": null,
+      "venue": null,
+      "venue_short": "Community Center",
+      "summary": "Community service project",
+      "poster": "poster77.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 77,
+      "source_year": 2026,
+      "source_hash": "d284a52c38c7b81a",
+      "source_ref": "events_2026_row_77"
+    },
+    {
+      "id": "test-event-078",
+      "title": "Music Practice 78",
+      "activity": "Rehearsal",
+      "date": "2026-08-20",
+      "end_date": "2026-08-20",
+      "start_time": "16:00",
+      "end_time": "18:00",
+      "venue": null,
+      "venue_short": "Music Suite",
+      "summary": "Choir rehearsal",
+      "poster": "poster78.jpg",
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 78,
+      "source_year": 2026,
+      "source_hash": "dac2bb744d3d4697",
+      "source_ref": "events_2026_row_78"
+    },
+    {
+      "id": "test-event-079",
+      "title": "Seminar 79",
+      "activity": "Education",
+      "date": "2026-08-23",
+      "end_date": "2026-08-23",
+      "start_time": "09:00",
+      "end_time": "12:00",
+      "venue": "Conference Room",
+      "venue_short": "Conference Room",
+      "summary": null,
+      "poster": "poster79.jpg",
+      "featuring": null,
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 79,
+      "source_year": 2026,
+      "source_hash": "0f3b3735cc20e76b",
+      "source_ref": "events_2026_row_79"
+    },
+    {
+      "id": "test-event-080",
+      "title": "Focus Group 80",
+      "activity": "Discussion",
+      "date": "2026-08-26",
+      "end_date": "2026-08-26",
+      "start_time": "19:30",
+      "end_time": "21:00",
+      "venue": "Small Room",
+      "venue_short": "Small Room",
+      "summary": "Focus group discussion",
+      "poster": "poster80.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 80,
+      "source_year": 2026,
+      "source_hash": "24b5fbddfcdeaffa",
+      "source_ref": "events_2026_row_80"
+    },
+    {
+      "id": "test-event-081",
+      "title": "Special Event 81",
+      "activity": "Worship Service",
+      "date": "2026-08-29",
+      "end_date": "2026-08-29",
+      "start_time": "10:00",
+      "end_time": "12:00",
+      "venue": "Church Hall 81",
+      "venue_short": "Church Hall 81",
+      "summary": "Community worship and fellowship event 81",
+      "poster": "poster81.jpg",
+      "featuring": [
+        "Team 1"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 81,
+      "source_year": 2026,
+      "source_hash": "4811c0f2f2663c3c",
+      "source_ref": "events_2026_row_81"
+    },
+    {
+      "id": "test-event-082",
+      "title": "Bible Study 82",
+      "activity": "Small Group",
+      "date": "2026-09-01",
+      "end_date": "2026-09-01",
+      "start_time": null,
+      "end_time": null,
+      "venue": "Room A",
+      "venue_short": "Room A",
+      "summary": "Weekly bible study discussion",
+      "poster": "poster82.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 82,
+      "source_year": 2026,
+      "source_hash": "65690f8e3ad5d891",
+      "source_ref": "events_2026_row_82"
+    },
+    {
+      "id": "test-event-083",
+      "title": "Prayer Meeting 83",
+      "activity": "Prayer",
+      "date": "2026-09-04",
+      "end_date": "2026-09-04",
+      "start_time": "18:30",
+      "end_time": "19:30",
+      "venue": "Sanctuary",
+      "venue_short": "Sanctuary",
+      "summary": "Corporate prayer session",
+      "poster": null,
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 83,
+      "source_year": 2026,
+      "source_hash": "1f22ec9ba2eebd74",
+      "source_ref": "events_2026_row_83"
+    },
+    {
+      "id": "test-event-084",
+      "title": "Youth Group 84",
+      "activity": "Youth Activity",
+      "date": "2026-09-07",
+      "end_date": "2026-09-07",
+      "start_time": "17:00",
+      "end_time": "19:00",
+      "venue": "Youth Room",
+      "venue_short": "Youth Room",
+      "summary": "Youth group gathering",
+      "poster": "poster84.jpg",
+      "featuring": [
+        "Team 4"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 84,
+      "source_year": 2026,
+      "source_hash": "e65cadc2de2c2187",
+      "source_ref": "events_2026_row_84"
+    },
+    {
+      "id": "test-event-085",
+      "title": "Women's Fellowship 85",
+      "activity": "Fellowship",
+      "date": "2026-09-10",
+      "end_date": "2026-09-10",
+      "start_time": "14:00",
+      "end_time": "16:00",
+      "venue": "Ladies Lounge",
+      "venue_short": "Ladies Lounge",
+      "summary": "Women's fellowship meeting",
+      "poster": "poster85.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 85,
+      "source_year": 2026,
+      "source_hash": "bcdbf1d42ac22345",
+      "source_ref": "events_2026_row_85"
+    },
+    {
+      "id": "test-event-086",
+      "title": "Men's Breakfast 86",
+      "activity": "Meal",
+      "date": "2026-09-13",
+      "end_date": "2026-09-13",
+      "start_time": "08:00",
+      "end_time": "09:30",
+      "venue": "Dining Hall",
+      "venue_short": "Dining Hall",
+      "summary": null,
+      "poster": null,
+      "featuring": null,
+      "sessions": null,
+      "videos": [],
+      "admission": null,
+      "published": false,
+      "sort_order": 86,
+      "source_year": 2026,
+      "source_hash": "186e709d625d8338",
+      "source_ref": "events_2026_row_86"
+    },
+    {
+      "id": "test-event-087",
+      "title": "Community Outreach 87",
+      "activity": "Outreach",
+      "date": "2026-09-16",
+      "end_date": "2026-09-16",
+      "start_time": null,
+      "end_time": null,
+      "venue": null,
+      "venue_short": "Community Center",
+      "summary": "Community service project",
+      "poster": "poster87.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 87,
+      "source_year": 2026,
+      "source_hash": "61ddd4dc8856d3ce",
+      "source_ref": "events_2026_row_87"
+    },
+    {
+      "id": "test-event-088",
+      "title": "Music Practice 88",
+      "activity": "Rehearsal",
+      "date": "2026-09-19",
+      "end_date": "2026-09-19",
+      "start_time": "16:00",
+      "end_time": "18:00",
+      "venue": null,
+      "venue_short": "Music Suite",
+      "summary": "Choir rehearsal",
+      "poster": "poster88.jpg",
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 88,
+      "source_year": 2026,
+      "source_hash": "1d650cd81b9e65d5",
+      "source_ref": "events_2026_row_88"
+    },
+    {
+      "id": "test-event-089",
+      "title": "Seminar 89",
+      "activity": "Education",
+      "date": "2026-09-22",
+      "end_date": "2026-09-22",
+      "start_time": "09:00",
+      "end_time": "12:00",
+      "venue": "Conference Room",
+      "venue_short": "Conference Room",
+      "summary": null,
+      "poster": "poster89.jpg",
+      "featuring": null,
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 89,
+      "source_year": 2026,
+      "source_hash": "ccb4051765e7fa50",
+      "source_ref": "events_2026_row_89"
+    },
+    {
+      "id": "test-event-090",
+      "title": "Focus Group 90",
+      "activity": "Discussion",
+      "date": "2026-09-25",
+      "end_date": "2026-09-25",
+      "start_time": "19:30",
+      "end_time": "21:00",
+      "venue": "Small Room",
+      "venue_short": "Small Room",
+      "summary": "Focus group discussion",
+      "poster": "poster90.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 90,
+      "source_year": 2026,
+      "source_hash": "cff00fba81a18237",
+      "source_ref": "events_2026_row_90"
+    },
+    {
+      "id": "test-event-091",
+      "title": "Special Event 91",
+      "activity": "Worship Service",
+      "date": "2026-09-28",
+      "end_date": "2026-09-28",
+      "start_time": "10:00",
+      "end_time": "12:00",
+      "venue": "Church Hall 91",
+      "venue_short": "Church Hall 91",
+      "summary": "Community worship and fellowship event 91",
+      "poster": "poster91.jpg",
+      "featuring": [
+        "Team 1"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 91,
+      "source_year": 2026,
+      "source_hash": "46d9ae9e8d35900e",
+      "source_ref": "events_2026_row_91"
+    },
+    {
+      "id": "test-event-092",
+      "title": "Bible Study 92",
+      "activity": "Small Group",
+      "date": "2026-10-01",
+      "end_date": "2026-10-01",
+      "start_time": null,
+      "end_time": null,
+      "venue": "Room A",
+      "venue_short": "Room A",
+      "summary": "Weekly bible study discussion",
+      "poster": "poster92.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 92,
+      "source_year": 2026,
+      "source_hash": "9f7c83325478607b",
+      "source_ref": "events_2026_row_92"
+    },
+    {
+      "id": "test-event-093",
+      "title": "Prayer Meeting 93",
+      "activity": "Prayer",
+      "date": "2026-10-04",
+      "end_date": "2026-10-04",
+      "start_time": "18:30",
+      "end_time": "19:30",
+      "venue": "Sanctuary",
+      "venue_short": "Sanctuary",
+      "summary": "Corporate prayer session",
+      "poster": null,
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 93,
+      "source_year": 2026,
+      "source_hash": "4045b47bceeb4379",
+      "source_ref": "events_2026_row_93"
+    },
+    {
+      "id": "test-event-094",
+      "title": "Youth Group 94",
+      "activity": "Youth Activity",
+      "date": "2026-10-07",
+      "end_date": "2026-10-07",
+      "start_time": "17:00",
+      "end_time": "19:00",
+      "venue": "Youth Room",
+      "venue_short": "Youth Room",
+      "summary": "Youth group gathering",
+      "poster": "poster94.jpg",
+      "featuring": [
+        "Team 4"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 94,
+      "source_year": 2026,
+      "source_hash": "c5e36a15356af85e",
+      "source_ref": "events_2026_row_94"
+    },
+    {
+      "id": "test-event-095",
+      "title": "Women's Fellowship 95",
+      "activity": "Fellowship",
+      "date": "2026-10-10",
+      "end_date": "2026-10-10",
+      "start_time": "14:00",
+      "end_time": "16:00",
+      "venue": "Ladies Lounge",
+      "venue_short": "Ladies Lounge",
+      "summary": "Women's fellowship meeting",
+      "poster": "poster95.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 95,
+      "source_year": 2026,
+      "source_hash": "ecd31f84564eb20e",
+      "source_ref": "events_2026_row_95"
+    },
+    {
+      "id": "test-event-096",
+      "title": "Men's Breakfast 96",
+      "activity": "Meal",
+      "date": "2026-10-13",
+      "end_date": "2026-10-13",
+      "start_time": "08:00",
+      "end_time": "09:30",
+      "venue": "Dining Hall",
+      "venue_short": "Dining Hall",
+      "summary": null,
+      "poster": null,
+      "featuring": null,
+      "sessions": null,
+      "videos": [],
+      "admission": null,
+      "published": false,
+      "sort_order": 96,
+      "source_year": 2026,
+      "source_hash": "1265e805870f87a1",
+      "source_ref": "events_2026_row_96"
+    },
+    {
+      "id": "test-event-097",
+      "title": "Community Outreach 97",
+      "activity": "Outreach",
+      "date": "2026-10-16",
+      "end_date": "2026-10-16",
+      "start_time": null,
+      "end_time": null,
+      "venue": null,
+      "venue_short": "Community Center",
+      "summary": "Community service project",
+      "poster": "poster97.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 97,
+      "source_year": 2026,
+      "source_hash": "ab7e62c34a068010",
+      "source_ref": "events_2026_row_97"
+    },
+    {
+      "id": "test-event-098",
+      "title": "Music Practice 98",
+      "activity": "Rehearsal",
+      "date": "2026-10-19",
+      "end_date": "2026-10-19",
+      "start_time": "16:00",
+      "end_time": "18:00",
+      "venue": null,
+      "venue_short": "Music Suite",
+      "summary": "Choir rehearsal",
+      "poster": "poster98.jpg",
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 98,
+      "source_year": 2026,
+      "source_hash": "01acc83dca51698b",
+      "source_ref": "events_2026_row_98"
+    },
+    {
+      "id": "test-event-099",
+      "title": "Seminar 99",
+      "activity": "Education",
+      "date": "2026-10-22",
+      "end_date": "2026-10-22",
+      "start_time": "09:00",
+      "end_time": "12:00",
+      "venue": "Conference Room",
+      "venue_short": "Conference Room",
+      "summary": null,
+      "poster": "poster99.jpg",
+      "featuring": null,
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 99,
+      "source_year": 2026,
+      "source_hash": "a6859790dd7cf6a2",
+      "source_ref": "events_2026_row_99"
+    },
+    {
+      "id": "test-event-100",
+      "title": "Focus Group 100",
+      "activity": "Discussion",
+      "date": "2026-10-25",
+      "end_date": "2026-10-25",
+      "start_time": "19:30",
+      "end_time": "21:00",
+      "venue": "Small Room",
+      "venue_short": "Small Room",
+      "summary": "Focus group discussion",
+      "poster": "poster100.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 100,
+      "source_year": 2026,
+      "source_hash": "3831217a98be03ad",
+      "source_ref": "events_2026_row_100"
+    },
+    {
+      "id": "test-event-101",
+      "title": "Special Event 101",
+      "activity": "Worship Service",
+      "date": "2026-10-28",
+      "end_date": "2026-10-28",
+      "start_time": "10:00",
+      "end_time": "12:00",
+      "venue": "Church Hall 101",
+      "venue_short": "Church Hall 101",
+      "summary": "Community worship and fellowship event 101",
+      "poster": "poster101.jpg",
+      "featuring": [
+        "Team 1"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 101,
+      "source_year": 2026,
+      "source_hash": "9dc60820dd190dc4",
+      "source_ref": "events_2026_row_101"
+    },
+    {
+      "id": "test-event-102",
+      "title": "Bible Study 102",
+      "activity": "Small Group",
+      "date": "2026-10-31",
+      "end_date": "2026-10-31",
+      "start_time": null,
+      "end_time": null,
+      "venue": "Room A",
+      "venue_short": "Room A",
+      "summary": "Weekly bible study discussion",
+      "poster": "poster102.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 102,
+      "source_year": 2026,
+      "source_hash": "b37aedf06c0362f1",
+      "source_ref": "events_2026_row_102"
+    },
+    {
+      "id": "test-event-103",
+      "title": "Prayer Meeting 103",
+      "activity": "Prayer",
+      "date": "2026-11-03",
+      "end_date": "2026-11-03",
+      "start_time": "18:30",
+      "end_time": "19:30",
+      "venue": "Sanctuary",
+      "venue_short": "Sanctuary",
+      "summary": "Corporate prayer session",
+      "poster": null,
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 103,
+      "source_year": 2026,
+      "source_hash": "ac89a9e99c2dfb0c",
+      "source_ref": "events_2026_row_103"
+    },
+    {
+      "id": "test-event-104",
+      "title": "Youth Group 104",
+      "activity": "Youth Activity",
+      "date": "2026-11-06",
+      "end_date": "2026-11-06",
+      "start_time": "17:00",
+      "end_time": "19:00",
+      "venue": "Youth Room",
+      "venue_short": "Youth Room",
+      "summary": "Youth group gathering",
+      "poster": "poster104.jpg",
+      "featuring": [
+        "Team 4"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 104,
+      "source_year": 2026,
+      "source_hash": "2dc90e1f74f60ece",
+      "source_ref": "events_2026_row_104"
+    },
+    {
+      "id": "test-event-105",
+      "title": "Women's Fellowship 105",
+      "activity": "Fellowship",
+      "date": "2026-11-09",
+      "end_date": "2026-11-09",
+      "start_time": "14:00",
+      "end_time": "16:00",
+      "venue": "Ladies Lounge",
+      "venue_short": "Ladies Lounge",
+      "summary": "Women's fellowship meeting",
+      "poster": "poster105.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 105,
+      "source_year": 2026,
+      "source_hash": "0cf132a517de1ef7",
+      "source_ref": "events_2026_row_105"
+    },
+    {
+      "id": "test-event-106",
+      "title": "Men's Breakfast 106",
+      "activity": "Meal",
+      "date": "2026-11-12",
+      "end_date": "2026-11-12",
+      "start_time": "08:00",
+      "end_time": "09:30",
+      "venue": "Dining Hall",
+      "venue_short": "Dining Hall",
+      "summary": null,
+      "poster": null,
+      "featuring": null,
+      "sessions": null,
+      "videos": [],
+      "admission": null,
+      "published": false,
+      "sort_order": 106,
+      "source_year": 2026,
+      "source_hash": "3429f21cb324d49a",
+      "source_ref": "events_2026_row_106"
+    },
+    {
+      "id": "test-event-107",
+      "title": "Community Outreach 107",
+      "activity": "Outreach",
+      "date": "2026-11-15",
+      "end_date": "2026-11-15",
+      "start_time": null,
+      "end_time": null,
+      "venue": null,
+      "venue_short": "Community Center",
+      "summary": "Community service project",
+      "poster": "poster107.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 107,
+      "source_year": 2026,
+      "source_hash": "cc67c0ea7ccaf571",
+      "source_ref": "events_2026_row_107"
+    },
+    {
+      "id": "test-event-108",
+      "title": "Music Practice 108",
+      "activity": "Rehearsal",
+      "date": "2026-11-18",
+      "end_date": "2026-11-18",
+      "start_time": "16:00",
+      "end_time": "18:00",
+      "venue": null,
+      "venue_short": "Music Suite",
+      "summary": "Choir rehearsal",
+      "poster": "poster108.jpg",
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 108,
+      "source_year": 2026,
+      "source_hash": "3271220c77844e84",
+      "source_ref": "events_2026_row_108"
+    },
+    {
+      "id": "test-event-109",
+      "title": "Seminar 109",
+      "activity": "Education",
+      "date": "2026-11-21",
+      "end_date": "2026-11-21",
+      "start_time": "09:00",
+      "end_time": "12:00",
+      "venue": "Conference Room",
+      "venue_short": "Conference Room",
+      "summary": null,
+      "poster": "poster109.jpg",
+      "featuring": null,
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 109,
+      "source_year": 2026,
+      "source_hash": "56f48aa62ae96f2e",
+      "source_ref": "events_2026_row_109"
+    },
+    {
+      "id": "test-event-110",
+      "title": "Focus Group 110",
+      "activity": "Discussion",
+      "date": "2026-11-24",
+      "end_date": "2026-11-24",
+      "start_time": "19:30",
+      "end_time": "21:00",
+      "venue": "Small Room",
+      "venue_short": "Small Room",
+      "summary": "Focus group discussion",
+      "poster": "poster110.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 110,
+      "source_year": 2026,
+      "source_hash": "13cd176f5ded8569",
+      "source_ref": "events_2026_row_110"
+    },
+    {
+      "id": "test-event-111",
+      "title": "Special Event 111",
+      "activity": "Worship Service",
+      "date": "2026-11-27",
+      "end_date": "2026-11-27",
+      "start_time": "10:00",
+      "end_time": "12:00",
+      "venue": "Church Hall 111",
+      "venue_short": "Church Hall 111",
+      "summary": "Community worship and fellowship event 111",
+      "poster": "poster111.jpg",
+      "featuring": [
+        "Team 1"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 111,
+      "source_year": 2026,
+      "source_hash": "af1c14179c61472f",
+      "source_ref": "events_2026_row_111"
+    },
+    {
+      "id": "test-event-112",
+      "title": "Bible Study 112",
+      "activity": "Small Group",
+      "date": "2026-11-30",
+      "end_date": "2026-11-30",
+      "start_time": null,
+      "end_time": null,
+      "venue": "Room A",
+      "venue_short": "Room A",
+      "summary": "Weekly bible study discussion",
+      "poster": "poster112.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 112,
+      "source_year": 2026,
+      "source_hash": "7a9c234f28ef76ae",
+      "source_ref": "events_2026_row_112"
+    },
+    {
+      "id": "test-event-113",
+      "title": "Prayer Meeting 113",
+      "activity": "Prayer",
+      "date": "2026-12-03",
+      "end_date": "2026-12-03",
+      "start_time": "18:30",
+      "end_time": "19:30",
+      "venue": "Sanctuary",
+      "venue_short": "Sanctuary",
+      "summary": "Corporate prayer session",
+      "poster": null,
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 113,
+      "source_year": 2026,
+      "source_hash": "5b32056e40b5d532",
+      "source_ref": "events_2026_row_113"
+    },
+    {
+      "id": "test-event-114",
+      "title": "Youth Group 114",
+      "activity": "Youth Activity",
+      "date": "2026-12-06",
+      "end_date": "2026-12-06",
+      "start_time": "17:00",
+      "end_time": "19:00",
+      "venue": "Youth Room",
+      "venue_short": "Youth Room",
+      "summary": "Youth group gathering",
+      "poster": "poster114.jpg",
+      "featuring": [
+        "Team 4"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 114,
+      "source_year": 2026,
+      "source_hash": "536a4a7a304c4881",
+      "source_ref": "events_2026_row_114"
+    },
+    {
+      "id": "test-event-115",
+      "title": "Women's Fellowship 115",
+      "activity": "Fellowship",
+      "date": "2026-12-09",
+      "end_date": "2026-12-09",
+      "start_time": "14:00",
+      "end_time": "16:00",
+      "venue": "Ladies Lounge",
+      "venue_short": "Ladies Lounge",
+      "summary": "Women's fellowship meeting",
+      "poster": "poster115.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 115,
+      "source_year": 2026,
+      "source_hash": "1963c7c954344b21",
+      "source_ref": "events_2026_row_115"
+    },
+    {
+      "id": "test-event-116",
+      "title": "Men's Breakfast 116",
+      "activity": "Meal",
+      "date": "2026-12-12",
+      "end_date": "2026-12-12",
+      "start_time": "08:00",
+      "end_time": "09:30",
+      "venue": "Dining Hall",
+      "venue_short": "Dining Hall",
+      "summary": null,
+      "poster": null,
+      "featuring": null,
+      "sessions": null,
+      "videos": [],
+      "admission": null,
+      "published": false,
+      "sort_order": 116,
+      "source_year": 2026,
+      "source_hash": "422a451c1127c521",
+      "source_ref": "events_2026_row_116"
+    },
+    {
+      "id": "test-event-117",
+      "title": "Community Outreach 117",
+      "activity": "Outreach",
+      "date": "2026-12-15",
+      "end_date": "2026-12-15",
+      "start_time": null,
+      "end_time": null,
+      "venue": null,
+      "venue_short": "Community Center",
+      "summary": "Community service project",
+      "poster": "poster117.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 117,
+      "source_year": 2026,
+      "source_hash": "784cab6e600ef224",
+      "source_ref": "events_2026_row_117"
+    },
+    {
+      "id": "test-event-118",
+      "title": "Music Practice 118",
+      "activity": "Rehearsal",
+      "date": "2026-12-18",
+      "end_date": "2026-12-18",
+      "start_time": "16:00",
+      "end_time": "18:00",
+      "venue": null,
+      "venue_short": "Music Suite",
+      "summary": "Choir rehearsal",
+      "poster": "poster118.jpg",
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 118,
+      "source_year": 2026,
+      "source_hash": "8809e4d7fd6fa139",
+      "source_ref": "events_2026_row_118"
+    },
+    {
+      "id": "test-event-119",
+      "title": "Seminar 119",
+      "activity": "Education",
+      "date": "2026-12-21",
+      "end_date": "2026-12-21",
+      "start_time": "09:00",
+      "end_time": "12:00",
+      "venue": "Conference Room",
+      "venue_short": "Conference Room",
+      "summary": null,
+      "poster": "poster119.jpg",
+      "featuring": null,
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 119,
+      "source_year": 2026,
+      "source_hash": "e427edffd0c82eae",
+      "source_ref": "events_2026_row_119"
+    },
+    {
+      "id": "test-event-120",
+      "title": "Focus Group 120",
+      "activity": "Discussion",
+      "date": "2026-12-24",
+      "end_date": "2026-12-24",
+      "start_time": "19:30",
+      "end_time": "21:00",
+      "venue": "Small Room",
+      "venue_short": "Small Room",
+      "summary": "Focus group discussion",
+      "poster": "poster120.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 120,
+      "source_year": 2026,
+      "source_hash": "08fa1221cce9d1cb",
+      "source_ref": "events_2026_row_120"
+    },
+    {
+      "id": "test-event-121",
+      "title": "Special Event 121",
+      "activity": "Worship Service",
+      "date": "2026-12-27",
+      "end_date": "2026-12-27",
+      "start_time": "10:00",
+      "end_time": "12:00",
+      "venue": "Church Hall 121",
+      "venue_short": "Church Hall 121",
+      "summary": "Community worship and fellowship event 121",
+      "poster": "poster121.jpg",
+      "featuring": [
+        "Team 1"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 121,
+      "source_year": 2026,
+      "source_hash": "9df8c840b997cfe0",
+      "source_ref": "events_2026_row_121"
+    },
+    {
+      "id": "test-event-122",
+      "title": "Bible Study 122",
+      "activity": "Small Group",
+      "date": "2026-12-30",
+      "end_date": "2026-12-30",
+      "start_time": null,
+      "end_time": null,
+      "venue": "Room A",
+      "venue_short": "Room A",
+      "summary": "Weekly bible study discussion",
+      "poster": "poster122.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 122,
+      "source_year": 2026,
+      "source_hash": "5c5131f831d40125",
+      "source_ref": "events_2026_row_122"
+    },
+    {
+      "id": "test-event-123",
+      "title": "Prayer Meeting 123",
+      "activity": "Prayer",
+      "date": "2027-01-02",
+      "end_date": "2027-01-02",
+      "start_time": "18:30",
+      "end_time": "19:30",
+      "venue": "Sanctuary",
+      "venue_short": "Sanctuary",
+      "summary": "Corporate prayer session",
+      "poster": null,
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 123,
+      "source_year": 2026,
+      "source_hash": "adfb4abfdbb8115e",
+      "source_ref": "events_2026_row_123"
+    },
+    {
+      "id": "test-event-124",
+      "title": "Youth Group 124",
+      "activity": "Youth Activity",
+      "date": "2027-01-05",
+      "end_date": "2027-01-05",
+      "start_time": "17:00",
+      "end_time": "19:00",
+      "venue": "Youth Room",
+      "venue_short": "Youth Room",
+      "summary": "Youth group gathering",
+      "poster": "poster124.jpg",
+      "featuring": [
+        "Team 4"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 124,
+      "source_year": 2026,
+      "source_hash": "6a3134b4575ca99b",
+      "source_ref": "events_2026_row_124"
+    },
+    {
+      "id": "test-event-125",
+      "title": "Women's Fellowship 125",
+      "activity": "Fellowship",
+      "date": "2027-01-08",
+      "end_date": "2027-01-08",
+      "start_time": "14:00",
+      "end_time": "16:00",
+      "venue": "Ladies Lounge",
+      "venue_short": "Ladies Lounge",
+      "summary": "Women's fellowship meeting",
+      "poster": "poster125.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 125,
+      "source_year": 2026,
+      "source_hash": "dfed914f302c9109",
+      "source_ref": "events_2026_row_125"
+    },
+    {
+      "id": "test-event-126",
+      "title": "Men's Breakfast 126",
+      "activity": "Meal",
+      "date": "2027-01-11",
+      "end_date": "2027-01-11",
+      "start_time": "08:00",
+      "end_time": "09:30",
+      "venue": "Dining Hall",
+      "venue_short": "Dining Hall",
+      "summary": null,
+      "poster": null,
+      "featuring": null,
+      "sessions": null,
+      "videos": [],
+      "admission": null,
+      "published": false,
+      "sort_order": 126,
+      "source_year": 2026,
+      "source_hash": "805cdd4e8156ba04",
+      "source_ref": "events_2026_row_126"
+    },
+    {
+      "id": "test-event-127",
+      "title": "Community Outreach 127",
+      "activity": "Outreach",
+      "date": "2027-01-14",
+      "end_date": "2027-01-14",
+      "start_time": null,
+      "end_time": null,
+      "venue": null,
+      "venue_short": "Community Center",
+      "summary": "Community service project",
+      "poster": "poster127.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 127,
+      "source_year": 2026,
+      "source_hash": "1f196ccf74000f0b",
+      "source_ref": "events_2026_row_127"
+    },
+    {
+      "id": "test-event-128",
+      "title": "Music Practice 128",
+      "activity": "Rehearsal",
+      "date": "2027-01-17",
+      "end_date": "2027-01-17",
+      "start_time": "16:00",
+      "end_time": "18:00",
+      "venue": null,
+      "venue_short": "Music Suite",
+      "summary": "Choir rehearsal",
+      "poster": "poster128.jpg",
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 128,
+      "source_year": 2026,
+      "source_hash": "02f5fd48c811019c",
+      "source_ref": "events_2026_row_128"
+    },
+    {
+      "id": "test-event-129",
+      "title": "Seminar 129",
+      "activity": "Education",
+      "date": "2027-01-20",
+      "end_date": "2027-01-20",
+      "start_time": "09:00",
+      "end_time": "12:00",
+      "venue": "Conference Room",
+      "venue_short": "Conference Room",
+      "summary": null,
+      "poster": "poster129.jpg",
+      "featuring": null,
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 129,
+      "source_year": 2026,
+      "source_hash": "e582f270689b1863",
+      "source_ref": "events_2026_row_129"
+    },
+    {
+      "id": "test-event-130",
+      "title": "Focus Group 130",
+      "activity": "Discussion",
+      "date": "2027-01-23",
+      "end_date": "2027-01-23",
+      "start_time": "19:30",
+      "end_time": "21:00",
+      "venue": "Small Room",
+      "venue_short": "Small Room",
+      "summary": "Focus group discussion",
+      "poster": "poster130.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 130,
+      "source_year": 2026,
+      "source_hash": "7bfa208173c05d04",
+      "source_ref": "events_2026_row_130"
+    },
+    {
+      "id": "test-event-131",
+      "title": "Special Event 131",
+      "activity": "Worship Service",
+      "date": "2027-01-26",
+      "end_date": "2027-01-26",
+      "start_time": "10:00",
+      "end_time": "12:00",
+      "venue": "Church Hall 131",
+      "venue_short": "Church Hall 131",
+      "summary": "Community worship and fellowship event 131",
+      "poster": "poster131.jpg",
+      "featuring": [
+        "Team 1"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 131,
+      "source_year": 2026,
+      "source_hash": "b8a6356c31ab5e1a",
+      "source_ref": "events_2026_row_131"
+    },
+    {
+      "id": "test-event-132",
+      "title": "Bible Study 132",
+      "activity": "Small Group",
+      "date": "2027-01-29",
+      "end_date": "2027-01-29",
+      "start_time": null,
+      "end_time": null,
+      "venue": "Room A",
+      "venue_short": "Room A",
+      "summary": "Weekly bible study discussion",
+      "poster": "poster132.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 132,
+      "source_year": 2026,
+      "source_hash": "a0d5e2a6c052a5ba",
+      "source_ref": "events_2026_row_132"
+    },
+    {
+      "id": "test-event-133",
+      "title": "Prayer Meeting 133",
+      "activity": "Prayer",
+      "date": "2027-02-01",
+      "end_date": "2027-02-01",
+      "start_time": "18:30",
+      "end_time": "19:30",
+      "venue": "Sanctuary",
+      "venue_short": "Sanctuary",
+      "summary": "Corporate prayer session",
+      "poster": null,
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 133,
+      "source_year": 2026,
+      "source_hash": "eb5de7f6afd892f9",
+      "source_ref": "events_2026_row_133"
+    },
+    {
+      "id": "test-event-134",
+      "title": "Youth Group 134",
+      "activity": "Youth Activity",
+      "date": "2027-02-04",
+      "end_date": "2027-02-04",
+      "start_time": "17:00",
+      "end_time": "19:00",
+      "venue": "Youth Room",
+      "venue_short": "Youth Room",
+      "summary": "Youth group gathering",
+      "poster": "poster134.jpg",
+      "featuring": [
+        "Team 4"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 134,
+      "source_year": 2026,
+      "source_hash": "309f2346a0903c35",
+      "source_ref": "events_2026_row_134"
+    },
+    {
+      "id": "test-event-135",
+      "title": "Women's Fellowship 135",
+      "activity": "Fellowship",
+      "date": "2027-02-07",
+      "end_date": "2027-02-07",
+      "start_time": "14:00",
+      "end_time": "16:00",
+      "venue": "Ladies Lounge",
+      "venue_short": "Ladies Lounge",
+      "summary": "Women's fellowship meeting",
+      "poster": "poster135.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 135,
+      "source_year": 2026,
+      "source_hash": "6fe28f1f9bf75eb9",
+      "source_ref": "events_2026_row_135"
+    },
+    {
+      "id": "test-event-136",
+      "title": "Men's Breakfast 136",
+      "activity": "Meal",
+      "date": "2027-02-10",
+      "end_date": "2027-02-10",
+      "start_time": "08:00",
+      "end_time": "09:30",
+      "venue": "Dining Hall",
+      "venue_short": "Dining Hall",
+      "summary": null,
+      "poster": null,
+      "featuring": null,
+      "sessions": null,
+      "videos": [],
+      "admission": null,
+      "published": false,
+      "sort_order": 136,
+      "source_year": 2026,
+      "source_hash": "4a2029072a1bf058",
+      "source_ref": "events_2026_row_136"
+    },
+    {
+      "id": "test-event-137",
+      "title": "Community Outreach 137",
+      "activity": "Outreach",
+      "date": "2027-02-13",
+      "end_date": "2027-02-13",
+      "start_time": null,
+      "end_time": null,
+      "venue": null,
+      "venue_short": "Community Center",
+      "summary": "Community service project",
+      "poster": "poster137.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 137,
+      "source_year": 2026,
+      "source_hash": "914c25e3ec66112b",
+      "source_ref": "events_2026_row_137"
+    },
+    {
+      "id": "test-event-138",
+      "title": "Music Practice 138",
+      "activity": "Rehearsal",
+      "date": "2027-02-16",
+      "end_date": "2027-02-16",
+      "start_time": "16:00",
+      "end_time": "18:00",
+      "venue": null,
+      "venue_short": "Music Suite",
+      "summary": "Choir rehearsal",
+      "poster": "poster138.jpg",
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 138,
+      "source_year": 2026,
+      "source_hash": "04686a53e4e9d3c9",
+      "source_ref": "events_2026_row_138"
+    },
+    {
+      "id": "test-event-139",
+      "title": "Seminar 139",
+      "activity": "Education",
+      "date": "2027-02-19",
+      "end_date": "2027-02-19",
+      "start_time": "09:00",
+      "end_time": "12:00",
+      "venue": "Conference Room",
+      "venue_short": "Conference Room",
+      "summary": null,
+      "poster": "poster139.jpg",
+      "featuring": null,
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 139,
+      "source_year": 2026,
+      "source_hash": "01a31fcb60991418",
+      "source_ref": "events_2026_row_139"
+    },
+    {
+      "id": "test-event-140",
+      "title": "Focus Group 140",
+      "activity": "Discussion",
+      "date": "2027-02-22",
+      "end_date": "2027-02-22",
+      "start_time": "19:30",
+      "end_time": "21:00",
+      "venue": "Small Room",
+      "venue_short": "Small Room",
+      "summary": "Focus group discussion",
+      "poster": "poster140.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 140,
+      "source_year": 2026,
+      "source_hash": "4c5030faa4febcce",
+      "source_ref": "events_2026_row_140"
+    },
+    {
+      "id": "test-event-141",
+      "title": "Special Event 141",
+      "activity": "Worship Service",
+      "date": "2027-02-25",
+      "end_date": "2027-02-25",
+      "start_time": "10:00",
+      "end_time": "12:00",
+      "venue": "Church Hall 141",
+      "venue_short": "Church Hall 141",
+      "summary": "Community worship and fellowship event 141",
+      "poster": "poster141.jpg",
+      "featuring": [
+        "Team 1"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 141,
+      "source_year": 2026,
+      "source_hash": "c046be37ba1ca222",
+      "source_ref": "events_2026_row_141"
+    },
+    {
+      "id": "test-event-142",
+      "title": "Bible Study 142",
+      "activity": "Small Group",
+      "date": "2027-02-28",
+      "end_date": "2027-02-28",
+      "start_time": null,
+      "end_time": null,
+      "venue": "Room A",
+      "venue_short": "Room A",
+      "summary": "Weekly bible study discussion",
+      "poster": "poster142.jpg",
+      "featuring": [
+        "Team 2"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": null,
+      "admission": "Free",
+      "published": false,
+      "sort_order": 142,
+      "source_year": 2026,
+      "source_hash": "2d2f8bbc3c99f4db",
+      "source_ref": "events_2026_row_142"
+    },
+    {
+      "id": "test-event-143",
+      "title": "Prayer Meeting 143",
+      "activity": "Prayer",
+      "date": "2027-03-03",
+      "end_date": "2027-03-03",
+      "start_time": "18:30",
+      "end_time": "19:30",
+      "venue": "Sanctuary",
+      "venue_short": "Sanctuary",
+      "summary": "Corporate prayer session",
+      "poster": null,
+      "featuring": [
+        "Team 3"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 143,
+      "source_year": 2026,
+      "source_hash": "a7ad06eed87911e5",
+      "source_ref": "events_2026_row_143"
+    },
+    {
+      "id": "test-event-144",
+      "title": "Youth Group 144",
+      "activity": "Youth Activity",
+      "date": "2027-03-06",
+      "end_date": "2027-03-06",
+      "start_time": "17:00",
+      "end_time": "19:00",
+      "venue": "Youth Room",
+      "venue_short": "Youth Room",
+      "summary": "Youth group gathering",
+      "poster": "poster144.jpg",
+      "featuring": [
+        "Team 4"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 144,
+      "source_year": 2026,
+      "source_hash": "d7207f948812a0d7",
+      "source_ref": "events_2026_row_144"
+    },
+    {
+      "id": "test-event-145",
+      "title": "Women's Fellowship 145",
+      "activity": "Fellowship",
+      "date": "2027-03-09",
+      "end_date": "2027-03-09",
+      "start_time": "14:00",
+      "end_time": "16:00",
+      "venue": "Ladies Lounge",
+      "venue_short": "Ladies Lounge",
+      "summary": "Women's fellowship meeting",
+      "poster": "poster145.jpg",
+      "featuring": [
+        "Team 5"
+      ],
+      "sessions": [
+        {
+          "day": "Monday",
+          "start": "18:00",
+          "end": "20:00"
+        }
+      ],
+      "videos": [],
+      "admission": "Free",
+      "published": false,
+      "sort_order": 145,
+      "source_year": 2026,
+      "source_hash": "eb3aea74549a6922",
+      "source_ref": "events_2026_row_145"
+    }
+  ]
+}
