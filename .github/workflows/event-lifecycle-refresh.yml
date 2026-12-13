@@ -1,0 +1,46 @@
+name: Event Lifecycle Refresh
+
+on:
+  schedule:
+    # Trigger daily at 00:00 UTC (03:00 Africa/Kampala)
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+    # Manual refresh trigger
+
+jobs:
+  refresh-events:
+    name: Refresh Event Lifecycle
+    runs-on: ubuntu-latest
+    concurrency:
+      group: event-lifecycle-${{ github.workflow }}
+      cancel-in-progress: true
+    permissions:
+      # Required for Cloudflare Pages deploy hook access
+      contents: read
+    steps:
+      - name: Cancel any running workflow
+        if: github.run_id != 0
+        run: |
+          echo "Previous run managed by concurrency group"
+
+      - name: Check for pending changes
+        id: check-changes
+        run: |
+          if git diff --quiet -- . && git diff --quiet --staged -- .; then
+            echo "no_changes=true" >> $GITHUB_OUTPUT
+          else
+            echo "changes_detected=true" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Conditional deploy if changes exist
+        if: steps.check-changes.outputs.changes_detected == 'true'
+        run: |
+          curl -sX POST -H "Content-Type: application/json" \
+            -d '{"purge": true}' \
+            "${CLOUDFLARE_DEPLOY_HOOK_URL}"
+          echo "Deploy triggered via Cloudflare hook"
+
+      - name: No changes - skip deploy
+        if: steps.check-changes.outputs.no_changes == 'true'
+        run: |
+          echo "No changes detected; skipping deploy"

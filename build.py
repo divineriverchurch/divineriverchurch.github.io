@@ -123,6 +123,25 @@ def load_json(filename: str) -> dict[str, Any]:
 
     return data
 
+# ============================================================
+# EVENT POLICY LOADING (WP2)
+# ============================================================
+
+EVENT_POLICY_PATH = DATA_DIR / "event_policy.json"
+
+
+def load_event_policy() -> dict[str, Any]:
+    """Load event policy configuration."""
+    if not EVENT_POLICY_PATH.exists():
+        return {
+            "default_publish_lead_months": 2,
+            "archive_look_back_months": None,
+            "timezone": "Africa/Kampala",
+        }
+    with open(EVENT_POLICY_PATH, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
 
 def load_all_data() -> dict[str, dict[str, Any]]:
     return {
