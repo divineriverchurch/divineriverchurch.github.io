@@ -17,6 +17,11 @@ from scripts.event_lifecycle import (
     enrich_event_for_display,
 )
 from scripts.event_sessions import SessionError, validate_event_sessions
+from scripts.event_videos import (
+    EventVideoError,
+    published_videos_by_event,
+    validate_event_videos,
+)
 from scripts.programmes_recurrence import (
     WEEKDAYS,
     RecurrenceError,
@@ -170,6 +175,7 @@ def load_all_data() -> dict[str, dict[str, Any]]:
         "programmes": load_json("programmes.json"),
         "sermons": load_json("sermons.json"),
         "events": load_json("events.json"),
+        "event_videos": load_json("event_videos.json"),
         "testimonials": load_json("testimonials.json"),
     }
 
@@ -1901,6 +1907,26 @@ def validate_events(
                 f"does not exist: {poster}"
             )
 
+        card_image = media.get("card_image")
+
+        if card_image is not None:
+            if (
+                not isinstance(card_image, str)
+                or not card_image.strip()
+            ):
+                fail(
+                    f"Event '{event_id}' media.card_image "
+                    "must be a non-empty string."
+                )
+
+            card_image_path = SRC_DIR / card_image
+
+            if not card_image_path.exists():
+                fail(
+                    f"Event '{event_id}' card image "
+                    f"does not exist: {card_image}"
+                )
+
         gallery = media.get(
             "gallery",
             [],
@@ -2155,6 +2181,22 @@ def validate_all_data(
     validate_events(
         data["events"]
     )
+
+    event_ids = {
+        item.get("id")
+        for item in data["events"].get("events", [])
+        if isinstance(item, dict)
+        and isinstance(item.get("id"), str)
+        and item["id"].strip()
+    }
+
+    try:
+        validate_event_videos(
+            data["event_videos"],
+            event_ids,
+        )
+    except EventVideoError as exc:
+        fail(str(exc))
 
     validate_testimonials(
         data["testimonials"]
@@ -2485,6 +2527,21 @@ def prepare_context(
         event_policy,
         build_now,
     )
+
+    videos_by_event = published_videos_by_event(
+        data["event_videos"]
+    )
+
+    for event in (
+        events
+        + event_collections["upcoming"]
+        + event_collections["ongoing"]
+        + event_collections["previous"]
+    ):
+        event["videos"] = videos_by_event.get(
+            event.get("id"),
+            [],
+        )
 
     # --------------------------------------------------------
     # Testimonials

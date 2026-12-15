@@ -184,6 +184,21 @@ def enrich_event_for_display(event, policy, build_now=None):
     enriched["day_label"] = status.get("day_label")
     enriched["next_session_label"] = status.get("next_session_label")
     enriched["session_progress"] = status.get("session_progress")
+
+    final_date_value = event.get("end_date") or event.get("date")
+
+    if final_date_value:
+        try:
+            final_date = date.fromisoformat(final_date_value)
+            enriched["display_end_date"] = (
+                f"{final_date.strftime('%A')}, "
+                f"{final_date.day} "
+                f"{final_date.strftime('%B')} "
+                f"{final_date.year}"
+            )
+        except (TypeError, ValueError):
+            enriched["display_end_date"] = event.get("display_date")
+
     return enriched
 
 

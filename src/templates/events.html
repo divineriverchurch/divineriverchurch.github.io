@@ -1,16 +1,621 @@
 {% extends "base.html" %}
 
-{% block content %}
+{% macro event_card(event, variant="standard") %}
+{% if event.media %}{% set poster = event.media.card_image or event.media.poster %}{% else %}{% set poster = none %}{% endif %}
+<article
+    class="event-card{% if variant == 'previous' %} event-card--previous{% endif %}"
+    id="{{ event.id }}"
+    data-event-card
+    {% if variant == 'previous' %}role="listitem"{% endif %}
+>
 
+    <!-- ===================================================
+         Main Event Poster
+
+         The main event poster remains separate from the
+         Featured Guests gallery. Previous event cards use
+         the original poster unless an approved card image
+         is selected.
+         =================================================== -->
+
+    {% if poster %}
+
+    <div class="event-card__media">
+
+        <img
+            class="event-card__image"
+            src="/{{ poster }}"
+            alt="{{ event.media.card_image_alt or event.media.poster_alt or event.title }}"
+            loading="lazy"
+            decoding="async"
+        >
+
+    </div>
+
+    {% endif %}
+
+
+    <!-- ===================================================
+         Expandable Event Content
+         =================================================== -->
+
+    <details
+        class="event-card__details"
+        data-event-details
+        data-event-id="{{ event.id }}"
+    >
+
+        <!-- ===================================================
+             Collapsed Card
+             =================================================== -->
+
+        <summary
+            class="event-card__summary"
+            aria-controls="event-details-{{ event.id }}"
+            aria-expanded="false"
+        >
+
+            <div class="event-card__summary-content">
+
+                <h2 class="event-card__title">
+                    {{ event.title }}
+                </h2>
+
+                {% if variant == "previous" %}
+
+                <p class="event-card__primary-meta event-card__primary-meta--final">
+
+                    <span>
+                        {{ event.display_end_date or event.display_date }}
+                    </span>
+
+                </p>
+
+                {% else %}
+
+                {% if event.summary %}
+
+                <p class="event-card__summary-text">
+                    {{ event.summary }}
+                </p>
+
+                {% endif %}
+
+                {% if event.display_date or event.display_time %}
+
+                <p class="event-card__primary-meta">
+
+                    {% if event.display_date %}
+
+                    <span>
+                        {{ event.display_date }}
+                    </span>
+
+                    {% endif %}
+
+                    {% if event.display_date and event.display_time %}
+
+                    <span
+                        class="event-card__meta-separator"
+                        aria-hidden="true"
+                    >
+                        |
+                    </span>
+
+                    {% endif %}
+
+                    {% if event.display_time %}
+
+                    <span>
+                        {{ event.display_time }}
+                    </span>
+
+                    {% endif %}
+
+                </p>
+
+                {% endif %}
+
+                {% endif %}
+
+                {% if event.day_label %}
+
+                <p class="event-card__day-label">
+                    {{ event.day_label }}
+                </p>
+
+                {% endif %}
+
+                {% if event.next_session_label %}
+
+                <p class="event-card__next-session">
+                    {{ event.next_session_label }}
+                </p>
+
+                {% endif %}
+
+                {% if event.venue_short %}
+
+                <p class="event-card__venue-short">
+                    {{ event.venue_short }}
+                </p>
+
+                {% endif %}
+
+                {% if event.admission %}
+
+                <p class="event-card__admission">
+                    {{ event.admission }} entrance
+                </p>
+
+                {% endif %}
+
+                <span class="event-card__toggle">
+
+                    <span class="event-card__toggle-open">
+                        View details
+                    </span>
+
+                    <span class="event-card__toggle-close">
+                        Show less
+                    </span>
+
+                </span>
+
+            </div>
+
+        </summary>
+
+
+        <!-- ===================================================
+             Expanded Content
+             =================================================== -->
+
+        <div
+            class="event-card__expanded"
+            id="event-details-{{ event.id }}"
+        >
+
+            {% if event.description %}
+
+            <div class="event-card__description">
+
+                {% for paragraph in event.description %}
+
+                <p>
+                    {{ paragraph }}
+                </p>
+
+                {% endfor %}
+
+            </div>
+
+            {% endif %}
+
+
+            <!-- ===================================================
+                 Event Details
+                 =================================================== -->
+
+            <section class="event-card__information">
+
+                <h3 class="event-card__information-title">
+                    Event Details
+                </h3>
+
+                <dl class="event-card__information-list">
+
+                    {% if event.display_date %}
+
+                    <div class="event-card__information-row">
+
+                        <dt>
+                            Date
+                        </dt>
+
+                        <dd>
+                            {{ event.display_date }}
+                        </dd>
+
+                    </div>
+
+                    {% endif %}
+
+                    {% if event.display_time %}
+
+                    <div class="event-card__information-row">
+
+                        <dt>
+                            Time
+                        </dt>
+
+                        <dd>
+                            {{ event.display_time }}
+                        </dd>
+
+                    </div>
+
+                    {% endif %}
+
+                    {% if event.venue %}
+
+                    <div class="event-card__information-row">
+
+                        <dt>
+                            Venue
+                        </dt>
+
+                        <dd>
+                            {{ event.venue }}
+                        </dd>
+
+                    </div>
+
+                    {% endif %}
+
+                    {% if event.admission %}
+
+                    <div class="event-card__information-row">
+
+                        <dt>
+                            Admission
+                        </dt>
+
+                        <dd>
+                            {{ event.admission }}
+                        </dd>
+
+                    </div>
+
+                    {% endif %}
+
+                    {% if event.day_label %}
+
+                    <div class="event-card__information-row">
+
+                        <dt>
+                            Progress
+                        </dt>
+
+                        <dd>
+                            {{ event.day_label }}
+                        </dd>
+
+                    </div>
+
+                    {% endif %}
+
+                    {% if event.next_session_label %}
+
+                    <div class="event-card__information-row">
+
+                        <dt>
+                            Schedule
+                        </dt>
+
+                        <dd>
+                            {{ event.next_session_label }}
+                        </dd>
+
+                    </div>
+
+                    {% endif %}
+
+                    {% if event.featuring %}
+
+                    <div class="event-card__information-row">
+
+                        <dt>
+                            Featuring
+                        </dt>
+
+                        <dd>
+                            {{ event.featuring | join(", ") }}
+                        </dd>
+
+                    </div>
+
+                    {% endif %}
+
+                </dl>
+
+            </section>
+
+
+            <!-- ===================================================
+                 Featured Guests
+
+                 The gallery contains:
+                 - Five portrait promotional cards
+                 - One wide landscape promotional banner
+
+                 Layout is controlled by the "layout" field
+                 in events.json.
+                 =================================================== -->
+
+            {% if event.media and event.media.gallery %}
+
+            <section class="event-card__gallery">
+
+                <h3 class="event-card__gallery-title">
+                    Featured Guests
+                </h3>
+
+                <div class="event-card__gallery-grid">
+
+                    {% for gallery_item in event.media.gallery %}
+
+                    {% set gallery_layout =
+                        gallery_item.layout
+                        if gallery_item.layout is defined
+                        and gallery_item.layout
+                        else "portrait"
+                    %}
+
+                    <figure
+                        class="
+                            event-card__gallery-item
+                            event-card__gallery-item--{{ gallery_layout }}
+                        "
+                    >
+
+                        <img
+                            class="
+                                event-card__gallery-image
+                                event-card__gallery-image--{{ gallery_layout }}
+                            "
+                            src="/{{ gallery_item.image }}"
+                            alt="{{ gallery_item.alt }}"
+                            loading="lazy"
+                            decoding="async"
+                        >
+
+                    </figure>
+
+                    {% endfor %}
+
+                </div>
+
+            </section>
+
+            {% endif %}
+
+
+            <!-- ===================================================
+                 Media Status
+                 =================================================== -->
+
+            <section class="event-card__media-status">
+
+                <h3 class="event-card__information-title">
+                    Media Status
+                </h3>
+
+                {% set gallery_count = event.media.gallery | length if event.media and event.media.gallery else 0 %}
+
+                {% if event.media and event.media.poster and gallery_count %}
+                <p>
+                    Event poster and {{ gallery_count }} approved gallery
+                    {{ "image is" if gallery_count == 1 else "images are" }}
+                    available.
+                </p>
+                {% elif event.media and event.media.poster %}
+                <p>
+                    Event poster is available. No additional gallery images
+                    have been published.
+                </p>
+                {% else %}
+                <p>
+                    No event poster has been published. Event details remain
+                    available below.
+                </p>
+                {% endif %}
+
+            </section>
+
+
+            <!-- ===================================================
+                 Published Event Recordings
+                 =================================================== -->
+
+            {% if event.videos %}
+
+            <section
+                class="event-card__videos"
+                aria-labelledby="event-recordings-{{ event.id }}"
+            >
+
+                <h3
+                    class="event-card__information-title"
+                    id="event-recordings-{{ event.id }}"
+                >
+                    Recordings
+                </h3>
+
+                <p>
+                    Published recordings from this event.
+                </p>
+
+                <ul class="event-card__video-list">
+
+                    {% for video in event.videos %}
+
+                    <li class="event-card__video-item">
+
+                        <a
+                            class="event-card__video-link"
+                            href="{{ video.url }}"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+
+                            {% if video.thumbnail %}
+
+                            <img
+                                class="event-card__video-thumbnail"
+                                src="{{ video.thumbnail if video.thumbnail.startswith('http') else '/' ~ video.thumbnail }}"
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                            >
+
+                            {% endif %}
+
+                            <span class="event-card__video-title">
+                                {{ video.title }}
+                            </span>
+
+                            <span class="event-card__video-action">
+                                Watch on YouTube
+                            </span>
+
+                        </a>
+
+                    </li>
+
+                    {% endfor %}
+
+                </ul>
+
+            </section>
+
+            {% endif %}
+
+
+            <!-- ===================================================
+                 Event Actions
+                 =================================================== -->
+
+            <div class="event-card__actions">
+
+                {% if
+                    event.use_site_youtube
+                    and livestream
+                    and livestream.youtube_channel_url
+                %}
+
+                <a
+                    class="
+                        button
+                        button--primary
+                        event-card__action
+                    "
+                    href="{{ livestream.youtube_channel_url }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    Watch on YouTube
+                </a>
+
+                {% endif %}
+
+                {% if event.external_links and event.external_links.tiktok %}
+
+                <a
+                    class="
+                        button
+                        button--secondary
+                        event-card__action
+                    "
+                    href="{{ event.external_links.tiktok.url }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    {{
+                        event.external_links.tiktok.label
+                        or "Follow on TikTok"
+                    }}
+                </a>
+
+                {% endif %}
+
+                {% if event.use_site_facebook %}
+
+                    {% for social_link in social_links %}
+
+                        {% if social_link.platform == "facebook" %}
+
+                        <a
+                            class="
+                                button
+                                button--secondary
+                                event-card__action
+                            "
+                            href="{{ social_link.url }}"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            Facebook
+                        </a>
+
+                        {% endif %}
+
+                    {% endfor %}
+
+                {% endif %}
+
+                {% if
+                    event.use_site_directions
+                    and location
+                    and (
+                        location.directions_url
+                        or location.google_maps_url
+                    )
+                %}
+
+                <a
+                    class="
+                        button
+                        button--secondary
+                        event-card__action
+                    "
+                    href="{{
+                        location.directions_url
+                        or location.google_maps_url
+                    }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    Get Directions
+                </a>
+
+                {% endif %}
+
+            </div>
+
+
+            <!-- ===================================================
+                 Bottom Show Less Control
+                 =================================================== -->
+
+            <div class="event-card__show-less">
+
+                <button
+                    class="
+                        button
+                        button--secondary
+                        event-card__show-less-button
+                    "
+                    type="button"
+                    data-event-close
+                >
+                    Show less
+                </button>
+
+            </div>
+
+        </div>
+
+    </details>
+
+</article>
+{% endmacro %}
+
+{% block content %}
 
 <!-- =======================================================
      Stage 9.7 - Events Page
-     Expandable Event Cards
-     ======================================================= -->
-
-
-<!-- =======================================================
-     Page Introduction
+     Ongoing, Upcoming and Previous Event Cards
      ======================================================= -->
 
 <section class="events-hero">
@@ -30,675 +635,186 @@
 </section>
 
 
-<!-- =======================================================
-     Events
-     ======================================================= -->
-
 <section class="section events-section">
 
     <div class="container">
 
+        {% if ongoing_events %}
 
-        {% if events %}
+        <div
+            class="events-section__group"
+            aria-labelledby="ongoing-events-title"
+        >
+
+            <div class="events-section__header">
+
+                <h2 id="ongoing-events-title">
+                    Ongoing Events
+                </h2>
+
+            </div>
+
+            <div class="events-grid">
+
+                {% for event in ongoing_events %}
+                {{ event_card(event) }}
+                {% endfor %}
+
+            </div>
+
+        </div>
+
+        {% endif %}
 
 
-        <!-- ===================================================
-             Section Header
-             =================================================== -->
+        <div
+            class="events-section__group"
+            aria-labelledby="upcoming-events-title"
+        >
 
-        <div class="events-section__header">
+            <div class="events-section__header">
 
-            <h2>
-                Upcoming Events
-            </h2>
+                <h2 id="upcoming-events-title">
+                    Upcoming Events
+                </h2>
+
+            </div>
+
+            {% if upcoming_events %}
+
+            <div class="events-grid">
+
+                {% for event in upcoming_events %}
+                {{ event_card(event) }}
+                {% endfor %}
+
+            </div>
+
+            {% else %}
+
+            <div class="events-empty">
+
+                <p class="events-empty__title">
+                    No upcoming events are published right now.
+                </p>
+
+                <p>
+                    New church events and special programmes will appear here
+                    as they are announced. Please check back soon.
+                </p>
+
+                <div class="events-empty__actions">
+
+                    <a
+                        class="button button--primary"
+                        href="/programmes/"
+                    >
+                        View Weekly Programme
+                    </a>
+
+                    <a
+                        class="button button--secondary"
+                        href="/contact/"
+                    >
+                        Contact Us
+                    </a>
+
+                </div>
+
+            </div>
+
+            {% endif %}
 
         </div>
 
 
-        <!-- ===================================================
-             Events Grid
-             =================================================== -->
+        <div
+            class="events-section__group events-section__group--previous"
+            aria-labelledby="previous-events-title"
+        >
 
-        <div class="events-grid">
+            <div class="events-section__header events-section__header--carousel">
 
+                <h2 id="previous-events-title">
+                    Previous Events
+                </h2>
 
-            {% for event in events %}
+                {% if previous_events %}
 
+                <div
+                    class="events-carousel__controls"
+                    aria-label="Previous events carousel controls"
+                >
 
-            <article
-                class="event-card"
-                id="{{ event.id }}"
-            >
-
-
-                <!-- ===================================================
-                     Main Event Poster
-
-                     The main event poster remains separate from the
-                     Featured Guests gallery.
-
-                     Current His Touch poster:
-                     assets/images/events/2026-10-19 20.36.21.jpeg
-                     =================================================== -->
-
-                {% if event.media and event.media.poster %}
-
-                <div class="event-card__media">
-
-                    <img
-                        class="event-card__image"
-                        src="/{{ event.media.poster }}"
-                        alt="{{ event.media.poster_alt or event.title }}"
-                        loading="lazy"
-                        decoding="async"
+                    <button
+                        class="events-carousel__button"
+                        type="button"
+                        data-event-carousel-prev
+                        aria-controls="previous-events-track"
                     >
+                        Previous
+                    </button>
+
+                    <button
+                        class="events-carousel__button"
+                        type="button"
+                        data-event-carousel-next
+                        aria-controls="previous-events-track"
+                    >
+                        Next
+                    </button>
 
                 </div>
 
                 {% endif %}
 
+            </div>
 
-                <!-- ===================================================
-                     Expandable Event Content
-                     =================================================== -->
-
-                <details class="event-card__details">
-
-
-                    <!-- ===================================================
-                         Collapsed Card
-                         =================================================== -->
-
-                    <summary class="event-card__summary">
-
-                        <div class="event-card__summary-content">
-
-
-                            <!-- Event Title -->
-
-                            <h2 class="event-card__title">
-                                {{ event.title }}
-                            </h2>
-
-
-                            <!-- Short Description -->
-
-                            {% if event.summary %}
-
-                            <p class="event-card__summary-text">
-                                {{ event.summary }}
-                            </p>
-
-                            {% endif %}
-
-
-                            <!-- Date and Time -->
-
-                            {% if event.display_date or event.display_time %}
-
-                            <p class="event-card__primary-meta">
-
-                                {% if event.display_date %}
-
-                                <span>
-                                    {{ event.display_date }}
-                                </span>
-
-                                {% endif %}
-
-
-                                {% if event.display_date and event.display_time %}
-
-                                <span
-                                    class="event-card__meta-separator"
-                                    aria-hidden="true"
-                                >
-                                    |
-                                </span>
-
-                                {% endif %}
-
-
-                                {% if event.display_time %}
-
-                                <span>
-                                    {{ event.display_time }}
-                                </span>
-
-                                {% endif %}
-
-                            </p>
-
-                            {% endif %}
-
-
-                            {% if event.day_label %}
-
-                            <p class="event-card__day-label">
-                                {{ event.day_label }}
-                            </p>
-
-                            {% endif %}
-
-
-                            {% if event.next_session_label %}
-
-                            <p class="event-card__next-session">
-                                {{ event.next_session_label }}
-                            </p>
-
-                            {% endif %}
-
-
-                            <!-- Short Venue -->
-
-                            {% if event.venue_short %}
-
-                            <p class="event-card__venue-short">
-                                {{ event.venue_short }}
-                            </p>
-
-                            {% endif %}
-
-
-                            <!-- Admission -->
-
-                            {% if event.admission %}
-
-                            <p class="event-card__admission">
-                                {{ event.admission }} entrance
-                            </p>
-
-                            {% endif %}
-
-
-                            <!-- Native Details Toggle -->
-
-                            <span class="event-card__toggle">
-
-                                <span class="event-card__toggle-open">
-                                    View details
-                                </span>
-
-                                <span class="event-card__toggle-close">
-                                    Show less
-                                </span>
-
-                            </span>
-
-
-                        </div>
-
-                    </summary>
-
-
-                    <!-- ===================================================
-                         Expanded Content
-                         =================================================== -->
-
-                    <div class="event-card__expanded">
-
-
-                        <!-- ===================================================
-                             Full Description
-                             =================================================== -->
-
-                        {% if event.description %}
-
-                        <div class="event-card__description">
-
-                            {% for paragraph in event.description %}
-
-                            <p>
-                                {{ paragraph }}
-                            </p>
-
-                            {% endfor %}
-
-                        </div>
-
-                        {% endif %}
-
-
-                        <!-- ===================================================
-                             Event Details
-                             =================================================== -->
-
-                        <section class="event-card__information">
-
-                            <h3 class="event-card__information-title">
-                                Event Details
-                            </h3>
-
-
-                            <dl class="event-card__information-list">
-
-
-                                {% if event.display_date %}
-
-                                <div class="event-card__information-row">
-
-                                    <dt>
-                                        Date
-                                    </dt>
-
-                                    <dd>
-                                        {{ event.display_date }}
-                                    </dd>
-
-                                </div>
-
-                                {% endif %}
-
-
-                                {% if event.display_time %}
-
-                                <div class="event-card__information-row">
-
-                                    <dt>
-                                        Time
-                                    </dt>
-
-                                    <dd>
-                                        {{ event.display_time }}
-                                    </dd>
-
-                                </div>
-
-                                {% endif %}
-
-
-                                {% if event.venue %}
-
-                                <div class="event-card__information-row">
-
-                                    <dt>
-                                        Venue
-                                    </dt>
-
-                                    <dd>
-                                        {{ event.venue }}
-                                    </dd>
-
-                                </div>
-
-                                {% endif %}
-
-
-                                {% if event.admission %}
-
-                                <div class="event-card__information-row">
-
-                                    <dt>
-                                        Admission
-                                    </dt>
-
-                                    <dd>
-                                        {{ event.admission }}
-                                    </dd>
-
-                                </div>
-
-                                {% endif %}
-
-
-                                {% if event.day_label %}
-
-                                <div class="event-card__information-row">
-
-                                    <dt>
-                                        Progress
-                                    </dt>
-
-                                    <dd>
-                                        {{ event.day_label }}
-                                    </dd>
-
-                                </div>
-
-                                {% endif %}
-
-
-                                {% if event.next_session_label %}
-
-                                <div class="event-card__information-row">
-
-                                    <dt>
-                                        Schedule
-                                    </dt>
-
-                                    <dd>
-                                        {{ event.next_session_label }}
-                                    </dd>
-
-                                </div>
-
-                                {% endif %}
-
-
-                                {% if event.featuring %}
-
-                                <div class="event-card__information-row">
-
-                                    <dt>
-                                        Featuring
-                                    </dt>
-
-                                    <dd>
-                                        {{ event.featuring | join(", ") }}
-                                    </dd>
-
-                                </div>
-
-                                {% endif %}
-
-
-                            </dl>
-
-                        </section>
-
-
-                        <!-- ===================================================
-                             Featured Guests
-
-                             The gallery contains:
-                             - Five portrait promotional cards
-                             - One wide landscape promotional banner
-
-                             Layout is controlled by the "layout" field
-                             in events.json.
-
-                             layout: "portrait"
-                                 Standard promotional guest card.
-
-                             layout: "wide"
-                                 Full-width landscape banner.
-                             =================================================== -->
-
-                        {% if
-                            event.media
-                            and event.media.gallery
-                        %}
-
-                        <section class="event-card__gallery">
-
-                            <h3 class="event-card__gallery-title">
-                                Featured Guests
-                            </h3>
-
-
-                            <div class="event-card__gallery-grid">
-
-
-                                {% for gallery_item in event.media.gallery %}
-
-
-                                {% set gallery_layout =
-                                    gallery_item.layout
-                                    if gallery_item.layout is defined
-                                    and gallery_item.layout
-                                    else "portrait"
-                                %}
-
-
-                                <figure
-                                    class="
-                                        event-card__gallery-item
-                                        event-card__gallery-item--{{ gallery_layout }}
-                                    "
-                                >
-
-                                    <img
-                                        class="
-                                            event-card__gallery-image
-                                            event-card__gallery-image--{{ gallery_layout }}
-                                        "
-                                        src="/{{ gallery_item.image }}"
-                                        alt="{{ gallery_item.alt }}"
-                                        loading="lazy"
-                                        decoding="async"
-                                    >
-
-                                </figure>
-
-
-                                {% endfor %}
-
-
-                            </div>
-
-                        </section>
-
-                        {% endif %}
-
-
-                        <!-- ===================================================
-                             Event Actions
-                             =================================================== -->
-
-                        <div class="event-card__actions">
-
-
-                            <!-- YouTube -->
-
-                            {% if
-                                event.use_site_youtube
-                                and livestream
-                                and livestream.youtube_channel_url
-                            %}
-
-                            <a
-                                class="
-                                    button
-                                    button--primary
-                                    event-card__action
-                                "
-                                href="{{ livestream.youtube_channel_url }}"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                            >
-                                Watch on YouTube
-                            </a>
-
-                            {% endif %}
-
-
-                            <!-- Event-Specific External Links -->
-
-                            {% if event.external_links %}
-
-
-                                {% if event.external_links.tiktok %}
-
-                                <a
-                                    class="
-                                        button
-                                        button--secondary
-                                        event-card__action
-                                    "
-                                    href="{{ event.external_links.tiktok.url }}"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                >
-                                    {{
-                                        event.external_links.tiktok.label
-                                        or "Follow on TikTok"
-                                    }}
-                                </a>
-
-                                {% endif %}
-
-
-                            {% endif %}
-
-
-                            <!-- Facebook -->
-
-                            {% if event.use_site_facebook %}
-
-                                {% for social_link in social_links %}
-
-                                    {% if social_link.platform == "facebook" %}
-
-                                    <a
-                                        class="
-                                            button
-                                            button--secondary
-                                            event-card__action
-                                        "
-                                        href="{{ social_link.url }}"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                    >
-                                        Facebook
-                                    </a>
-
-                                    {% endif %}
-
-                                {% endfor %}
-
-                            {% endif %}
-
-
-                            <!-- Directions -->
-
-                            {% if
-                                event.use_site_directions
-                                and location
-                                and (
-                                    location.directions_url
-                                    or location.google_maps_url
-                                )
-                            %}
-
-                            <a
-                                class="
-                                    button
-                                    button--secondary
-                                    event-card__action
-                                "
-                                href="{{
-                                    location.directions_url
-                                    or location.google_maps_url
-                                }}"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                            >
-                                Get Directions
-                            </a>
-
-                            {% endif %}
-
-
-                        </div>
-
-
-                        <!-- ===================================================
-                             Bottom Show Less Control
-                             =================================================== -->
-
-                        <div class="event-card__show-less">
-
-                            <button
-                                class="
-                                    button
-                                    button--secondary
-                                    event-card__show-less-button
-                                "
-                                type="button"
-                                onclick="
-                                    this.closest('details').removeAttribute('open');
-                                    this.closest('.event-card').scrollIntoView({
-                                        behavior: 'smooth',
-                                        block: 'start'
-                                    });
-                                "
-                            >
-                                Show less
-                            </button>
-
-                        </div>
-
-
-                    </div>
-
-                </details>
-
-
-            </article>
-
-
-            {% endfor %}
-
-
-        </div>
-
-
-        {% else %}
-
-
-        <!-- ===================================================
-             Empty State
-             =================================================== -->
-
-        <div class="events-coming-soon">
+            {% if previous_events %}
 
             <div
-                class="events-coming-soon__symbol"
-                aria-hidden="true"
+                class="events-carousel"
+                data-event-carousel
             >
 
-                <span></span>
-                <span></span>
-                <span></span>
+                <div
+                    class="events-carousel__track"
+                    id="previous-events-track"
+                    data-event-carousel-track
+                    role="list"
+                    aria-label="Previous events"
+                >
+
+                    {% for event in previous_events %}
+                    {{ event_card(event, "previous") }}
+                    {% endfor %}
+
+                </div>
+
+                <p class="events-carousel__hint">
+                    Use Previous and Next, or swipe sideways, to browse past
+                    events. Select an event to read its full details.
+                </p>
 
             </div>
 
+            {% else %}
 
-            <p class="events-coming-soon__eyebrow">
-                Stay Connected
-            </p>
+            <div class="events-empty events-empty--previous">
 
-
-            <h2 class="events-coming-soon__title">
-                What's Coming Up
-            </h2>
-
-
-            <p class="events-coming-soon__text">
-                New church events and special programmes will be shared here
-                as they are announced. Please check back soon for upcoming
-                dates and details.
-            </p>
-
-
-            <div class="events-coming-soon__actions">
-
-                <a
-                    class="button button--primary"
-                    href="/programmes/"
-                >
-                    View Weekly Programme
-                </a>
-
-                <a
-                    class="button button--secondary"
-                    href="/contact/"
-                >
-                    Contact Us
-                </a>
+                <p class="events-empty__title">
+                    No previous events are available in the current archive
+                    window.
+                </p>
 
             </div>
+
+            {% endif %}
 
         </div>
-
-
-        {% endif %}
-
 
     </div>
 
 </section>
-
 
 {% endblock %}

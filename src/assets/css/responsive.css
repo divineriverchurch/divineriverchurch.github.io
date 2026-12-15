@@ -128,6 +128,53 @@
 
 
 /* =========================================================
+   Events Carousel and Recordings
+   ========================================================= */
+
+.events-carousel,
+.events-carousel__track,
+.events-carousel__hint,
+.event-card__media-status,
+.event-card__videos,
+.event-card__video-list,
+.event-card__video-link {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+
+
+.events-carousel__track {
+    contain: inline-size;
+}
+
+
+.event-card.event-card--previous {
+    flex: 0 0 min(88vw, 420px);
+
+    max-width: 420px;
+}
+
+
+.event-card__video-thumbnail {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+
+    object-fit: cover;
+}
+
+
+.events-carousel__button {
+    max-width: 100%;
+
+    white-space: normal;
+
+    text-align: center;
+}
+
+
+/* =========================================================
    Home Page - Featured Event
    ========================================================= */
 
@@ -760,6 +807,42 @@
         max-height: none;
     }
 
+
+    .events-section__header--carousel {
+        align-items: flex-start;
+
+        flex-direction: column;
+    }
+
+
+    .events-carousel__controls {
+        width: 100%;
+    }
+
+
+    .events-carousel__button {
+        flex: 1 1 0;
+
+        padding-inline: var(--space-3);
+    }
+
+
+    .event-card.event-card--previous {
+        flex-basis: calc(100vw - var(--space-6));
+    }
+
+
+    .events-empty__actions {
+        align-items: stretch;
+
+        flex-direction: column;
+    }
+
+
+    .event-card__video-thumbnail {
+        max-height: 180px;
+    }
+
 }
 
 
@@ -862,6 +945,16 @@
         max-height: none;
     }
 
+
+    .event-card.event-card--previous {
+        flex-basis: min(86vw, 400px);
+    }
+
+
+    .event-card__video-thumbnail {
+        max-height: 200px;
+    }
+
 }
 
 
@@ -958,6 +1051,18 @@
 
     .event-card {
         max-width: 760px;
+    }
+
+
+    .event-card.event-card--previous {
+        flex-basis: min(62vw, 420px);
+    }
+
+
+    .events-section__header--carousel {
+        align-items: center;
+
+        flex-direction: row;
     }
 
 

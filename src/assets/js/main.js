@@ -1269,4 +1269,382 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
 
+
+
+    // ========================================================
+    // EVENTS - ACCESSIBLE EXPAND / COLLAPSE
+    // ========================================================
+
+    const eventDetails = Array.from(
+        document.querySelectorAll(
+            "[data-event-details]"
+        )
+    );
+
+    const eventCarousel =
+        document.querySelector(
+            "[data-event-carousel]"
+        );
+
+    const reducedMotionQuery =
+        window.matchMedia(
+            "(prefers-reduced-motion: reduce)"
+        );
+
+
+    if (eventDetails.length) {
+
+        const syncEventExpandedState =
+            (details) => {
+
+                const summary =
+                    details.querySelector(
+                        "summary"
+                    );
+
+                if (summary) {
+
+                    summary.setAttribute(
+                        "aria-expanded",
+                        details.open
+                            ? "true"
+                            : "false"
+                    );
+
+                }
+
+            };
+
+
+        eventDetails.forEach(
+            (details) => {
+
+                const summary =
+                    details.querySelector(
+                        "summary"
+                    );
+
+                const closeButton =
+                    details.querySelector(
+                        "[data-event-close]"
+                    );
+
+
+                syncEventExpandedState(
+                    details
+                );
+
+
+                details.addEventListener(
+                    "toggle",
+                    () => {
+
+                        syncEventExpandedState(
+                            details
+                        );
+
+
+                        if (!details.open) {
+                            return;
+                        }
+
+
+                        eventDetails.forEach(
+                            (otherDetails) => {
+
+                                if (
+                                    otherDetails !== details
+                                    && otherDetails.open
+                                ) {
+
+                                    otherDetails.open =
+                                        false;
+
+                                    syncEventExpandedState(
+                                        otherDetails
+                                    );
+
+                                }
+
+                            }
+                        );
+
+
+                        if (eventCarousel) {
+
+                            eventCarousel.dataset.paused =
+                                "true";
+
+                        }
+
+                    }
+                );
+
+
+                if (summary) {
+
+                    summary.addEventListener(
+                        "keydown",
+                        (event) => {
+
+                            if (
+                                event.key !== "Enter"
+                                && event.key !== " "
+                                && event.key !== "Spacebar"
+                            ) {
+                                return;
+                            }
+
+
+                            event.preventDefault();
+
+                            details.open =
+                                !details.open;
+
+                            syncEventExpandedState(
+                                details
+                            );
+
+                        }
+                    );
+
+                }
+
+
+                if (closeButton) {
+
+                    closeButton.addEventListener(
+                        "click",
+                        () => {
+
+                            const card =
+                                details.closest(
+                                    ".event-card"
+                                );
+
+                            details.open =
+                                false;
+
+                            syncEventExpandedState(
+                                details
+                            );
+
+
+                            if (summary) {
+
+                                summary.focus({
+                                    preventScroll: true
+                                });
+
+                            }
+
+
+                            if (card) {
+
+                                card.scrollIntoView({
+                                    behavior:
+                                        reducedMotionQuery.matches
+                                            ? "auto"
+                                            : "smooth",
+                                    block: "start"
+                                });
+
+                            }
+
+                        }
+                    );
+
+                }
+
+            }
+        );
+
+
+        document.addEventListener(
+            "keydown",
+            (event) => {
+
+                if (event.key !== "Escape") {
+                    return;
+                }
+
+
+                const openDetails =
+                    eventDetails.find(
+                        (details) => details.open
+                    );
+
+
+                if (!openDetails) {
+                    return;
+                }
+
+
+                event.preventDefault();
+
+                openDetails.open =
+                    false;
+
+                syncEventExpandedState(
+                    openDetails
+                );
+
+
+                const summary =
+                    openDetails.querySelector(
+                        "summary"
+                    );
+
+
+                if (summary) {
+
+                    summary.focus({
+                        preventScroll: true
+                    });
+
+                }
+
+            }
+        );
+
+    }
+
+
+    // ========================================================
+    // EVENTS - PREVIOUS EVENTS CAROUSEL
+    // ========================================================
+
+    if (eventCarousel) {
+
+        const track =
+            eventCarousel.querySelector(
+                "[data-event-carousel-track]"
+            );
+
+        const previousButton =
+            eventCarousel.querySelector(
+                "[data-event-carousel-prev]"
+            );
+
+        const nextButton =
+            eventCarousel.querySelector(
+                "[data-event-carousel-next]"
+            );
+
+
+        if (track) {
+
+            const carouselStep = () => {
+
+                const firstCard =
+                    track.querySelector(
+                        ".event-card"
+                    );
+
+                const styles =
+                    window.getComputedStyle(
+                        track
+                    );
+
+                const gap =
+                    Number.parseFloat(
+                        styles.columnGap
+                    ) || 0;
+
+
+                return firstCard
+                    ? firstCard.getBoundingClientRect().width
+                        + gap
+                    : track.clientWidth;
+
+            };
+
+
+            const updateCarouselControls = () => {
+
+                const maxScroll =
+                    track.scrollWidth
+                    - track.clientWidth;
+
+
+                if (previousButton) {
+
+                    previousButton.disabled =
+                        track.scrollLeft <= 1;
+
+                }
+
+
+                if (nextButton) {
+
+                    nextButton.disabled =
+                        track.scrollLeft
+                        >= maxScroll - 1;
+
+                }
+
+            };
+
+
+            const moveCarousel = (direction) => {
+
+                eventCarousel.dataset.paused =
+                    "true";
+
+
+                track.scrollBy({
+                    left:
+                        carouselStep()
+                        * direction,
+                    behavior:
+                        reducedMotionQuery.matches
+                            ? "auto"
+                            : "smooth"
+                });
+
+            };
+
+
+            if (previousButton) {
+
+                previousButton.addEventListener(
+                    "click",
+                    () => moveCarousel(-1)
+                );
+
+            }
+
+
+            if (nextButton) {
+
+                nextButton.addEventListener(
+                    "click",
+                    () => moveCarousel(1)
+                );
+
+            }
+
+
+            track.addEventListener(
+                "scroll",
+                updateCarouselControls,
+                {
+                    passive: true
+                }
+            );
+
+
+            window.addEventListener(
+                "resize",
+                updateCarouselControls
+            );
+
+
+            updateCarouselControls();
+
+        }
+
+    }
+
+
 }); // End DOMContentLoaded
