@@ -172,6 +172,24 @@
                             {% endif %}
 
 
+                            {% if event.day_label %}
+
+                            <p class="event-card__day-label">
+                                {{ event.day_label }}
+                            </p>
+
+                            {% endif %}
+
+
+                            {% if event.next_session_label %}
+
+                            <p class="event-card__next-session">
+                                {{ event.next_session_label }}
+                            </p>
+
+                            {% endif %}
+
+
                             <!-- Short Venue -->
 
                             {% if event.venue_short %}
@@ -317,6 +335,40 @@
 
                                     <dd>
                                         {{ event.admission }}
+                                    </dd>
+
+                                </div>
+
+                                {% endif %}
+
+
+                                {% if event.day_label %}
+
+                                <div class="event-card__information-row">
+
+                                    <dt>
+                                        Progress
+                                    </dt>
+
+                                    <dd>
+                                        {{ event.day_label }}
+                                    </dd>
+
+                                </div>
+
+                                {% endif %}
+
+
+                                {% if event.next_session_label %}
+
+                                <div class="event-card__information-row">
+
+                                    <dt>
+                                        Schedule
+                                    </dt>
+
+                                    <dd>
+                                        {{ event.next_session_label }}
                                     </dd>
 
                                 </div>

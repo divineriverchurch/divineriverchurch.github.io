@@ -14,6 +14,17 @@ from scripts.event_lifecycle import (
     _resolve_build_now,
     compute_event_collections,
     compute_event_status,
+    enrich_event_for_display,
+)
+from scripts.event_sessions import SessionError, validate_event_sessions
+from scripts.programmes_recurrence import (
+    WEEKDAYS,
+    RecurrenceError,
+    describe_recurrence,
+    detect_schedule_overlaps,
+    next_occurrences,
+    occurrence_to_template_dict,
+    validate_programme_recurrence,
 )
 
 
@@ -1601,6 +1612,13 @@ def validate_programmes(
                 f"display_time or start/end times."
             )
 
+        try:
+            validate_programme_recurrence(programme)
+        except RecurrenceError as exc:
+            fail(
+                f"Programme '{programme_id}' has invalid recurrence: {exc}"
+            )
+
 
 # ============================================================
 # SERMONS.JSON VALIDATION
@@ -2036,6 +2054,13 @@ def validate_events(
                 "sort_order must be an integer."
             )
 
+        try:
+            validate_event_sessions(event)
+        except SessionError as exc:
+            fail(
+                f"Event '{event_id}' has invalid sessions: {exc}"
+            )
+
 
 # ============================================================
 # TESTIMONIALS.JSON VALIDATION
@@ -2176,6 +2201,9 @@ def prepare_context(
         {},
     )
 
+    event_policy = load_event_policy()
+    build_now = _resolve_build_now()
+
     # --------------------------------------------------------
     # Leadership
     # --------------------------------------------------------
@@ -2312,7 +2340,7 @@ def prepare_context(
 
     programmes = published_only(
         [
-            item
+            dict(item)
             for item in data["programmes"].get(
                 "programmes",
                 [],
@@ -2328,7 +2356,35 @@ def prepare_context(
         )
     )
 
-        # --------------------------------------------------------
+    for programme in programmes:
+        if programme.get("recurrence"):
+            programme_id = programme.get("id", "unknown")
+            try:
+                programme["recurrence_description"] = describe_recurrence(programme)
+                programme["next_occurrences"] = [
+                    occurrence_to_template_dict(occurrence)
+                    for occurrence in next_occurrences(
+                        programme,
+                        build_now,
+                        count=3,
+                    )
+                ]
+            except RecurrenceError as exc:
+                fail(
+                    f"Programme '{programme_id}' recurrence could not be rendered: {exc}"
+                )
+
+    programme_day_order = [
+        day for day in WEEKDAYS
+        if any(programme.get("day") == day for programme in programmes)
+    ]
+    for programme in programmes:
+        day = programme.get("day")
+        if day and day not in programme_day_order:
+            programme_day_order.append(day)
+    programme_overlaps = detect_schedule_overlaps(programmes)
+
+    # --------------------------------------------------------
     # Sermons
     # --------------------------------------------------------
 
@@ -2404,13 +2460,22 @@ def prepare_context(
         )
     )
 
+    display_events = []
+    for event in events:
+        event_id = event.get("id", "unknown")
+        try:
+            display_events.append(
+                enrich_event_for_display(event, event_policy, build_now)
+            )
+        except SessionError as exc:
+            fail(
+                f"Event '{event_id}' has invalid sessions: {exc}"
+            )
+    events = display_events
+
     # --------------------------------------------------------
     # Event lifecycle collections
     # --------------------------------------------------------
-
-    event_policy = load_event_policy()
-
-    build_now = _resolve_build_now()
 
     event_collections = compute_event_collections(
         data["events"].get(
@@ -2502,6 +2567,8 @@ def prepare_context(
         # Content collections
         "ministries": ministries,
         "programmes": programmes,
+        "programme_day_order": programme_day_order,
+        "programme_overlaps": programme_overlaps,
         "sermons": sermons,
         "events": events,
         "upcoming_events": event_collections["upcoming"],

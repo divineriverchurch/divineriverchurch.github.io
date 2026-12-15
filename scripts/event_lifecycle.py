@@ -8,6 +8,12 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from scripts.event_sessions import (
+    SessionError,
+    compute_session_progress,
+    validate_event_sessions,
+)
+
 PROJECT_ROOT = Path(".").resolve()
 DATA_DIR = PROJECT_ROOT / "src" / "data"
 EVENT_POLICY_PATH = DATA_DIR / "event_policy.json"
@@ -49,7 +55,41 @@ def _resolve_build_date(build_now=None) -> date:
         return build_now.date()
     if isinstance(build_now, date):
         return build_now
+    if isinstance(build_now, str):
+        try:
+            parsed = datetime.fromisoformat(build_now.replace("Z", "+00:00"))
+            if parsed.tzinfo is not None:
+                parsed = parsed.astimezone(ZoneInfo("Africa/Kampala"))
+            return parsed.date()
+        except ValueError:
+            pass
     return _resolve_build_now().date()
+
+
+def _resolve_build_datetime(build_now=None) -> datetime:
+    if isinstance(build_now, datetime):
+        if build_now.tzinfo is None:
+            return build_now.replace(tzinfo=ZoneInfo("Africa/Kampala"))
+        return build_now.astimezone(ZoneInfo("Africa/Kampala"))
+    if isinstance(build_now, str):
+        try:
+            parsed = datetime.fromisoformat(build_now.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=ZoneInfo("Africa/Kampala"))
+            return parsed.astimezone(ZoneInfo("Africa/Kampala"))
+        except ValueError:
+            pass
+    if isinstance(build_now, date):
+        return datetime(
+            build_now.year,
+            build_now.month,
+            build_now.day,
+            tzinfo=ZoneInfo("Africa/Kampala"),
+        )
+    resolved = _resolve_build_now()
+    if resolved.tzinfo is None:
+        return resolved.replace(tzinfo=ZoneInfo("Africa/Kampala"))
+    return resolved.astimezone(ZoneInfo("Africa/Kampala"))
 
 
 def compute_event_status(event, policy, build_now=None):
@@ -85,8 +125,28 @@ def compute_event_status(event, policy, build_now=None):
         publish_from = date(year, month, _clamp_day_to_month(event_date.day, month, year))
     else:
         publish_from = None
+
+    has_sessions = bool(event.get("sessions"))
+    session_progress = None
+    if has_sessions:
+        validate_event_sessions(event)
+        session_progress = compute_session_progress(
+            event,
+            _resolve_build_datetime(build_now),
+        )
+
     if editorial in ("draft", "rejected") or admin_state in ("cancelled", "postponed"):
         temporal = "Previous"
+    elif has_sessions:
+        session_state = session_progress["state"]
+        if session_state == "after":
+            temporal = "Previous"
+        elif session_state in ("in_session", "between"):
+            temporal = "Ongoing"
+        elif publish_from and build_date < publish_from:
+            temporal = "Scheduled"
+        else:
+            temporal = "Upcoming"
     elif not event_date:
         temporal = "Previous"
     elif end_date and end_date < build_date:
@@ -97,7 +157,7 @@ def compute_event_status(event, policy, build_now=None):
         temporal = "Scheduled"
     elif publish_from and build_date >= publish_from:
         temporal = "Upcoming"
-    elif event_date <= build_date <= end_date:
+    elif event_date < build_date <= end_date:
         temporal = "Ongoing"
     else:
         temporal = "Previous"
@@ -108,7 +168,23 @@ def compute_event_status(event, policy, build_now=None):
         "temporal": temporal,
         "publish_from": publish_from.isoformat() if publish_from else None,
         "is_visible_on_home": is_visible,
+        "has_sessions": has_sessions,
+        "day_label": session_progress.get("day_label") if session_progress else None,
+        "next_session_label": (
+            session_progress.get("next_session_label") if session_progress else None
+        ),
+        "session_progress": session_progress,
     }
+
+
+def enrich_event_for_display(event, policy, build_now=None):
+    status = compute_event_status(event, policy, build_now)
+    enriched = dict(event)
+    enriched["event_status"] = status
+    enriched["day_label"] = status.get("day_label")
+    enriched["next_session_label"] = status.get("next_session_label")
+    enriched["session_progress"] = status.get("session_progress")
+    return enriched
 
 
 def _resolve_look_back_months(policy: dict[str, Any]):
@@ -127,15 +203,16 @@ def compute_event_collections(events, policy, build_now=None):
     for event in events:
         if event.get("source_year") == 2026:
             continue
-        status = compute_event_status(event, policy, build_now)
+        enriched = enrich_event_for_display(event, policy, build_now)
+        status = enriched["event_status"]
         if status["editorial"] in ("draft", "rejected") or status["administrative"] in ("cancelled", "postponed"):
             continue
         if status["temporal"] == "Upcoming":
-            collections["upcoming"].append(event)
+            collections["upcoming"].append(enriched)
         elif status["temporal"] == "Ongoing":
-            collections["ongoing"].append(event)
+            collections["ongoing"].append(enriched)
         elif status["temporal"] == "Previous":
-            collections["previous"].append(event)
+            collections["previous"].append(enriched)
     collections["upcoming"].sort(key=lambda e: e.get("date", "9999-12-31"))
     collections["ongoing"].sort(key=lambda e: e.get("start_time", "23:59") if e.get("start_time") else "00:00")
     if isinstance(look_back_months, int) and look_back_months > 0:

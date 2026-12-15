@@ -465,6 +465,24 @@
                         {% endif %}
 
 
+                        {% if featured_event.day_label %}
+
+                        <p class="home-event-card__day-label">
+                            {{ featured_event.day_label }}
+                        </p>
+
+                        {% endif %}
+
+
+                        {% if featured_event.next_session_label %}
+
+                        <p class="home-event-card__next-session">
+                            {{ featured_event.next_session_label }}
+                        </p>
+
+                        {% endif %}
+
+
                         {% if featured_event.venue_short or featured_event.venue %}
 
                         <p class="home-event-card__venue">
