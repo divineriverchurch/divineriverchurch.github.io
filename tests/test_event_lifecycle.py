@@ -1,18 +1,15 @@
-
 """pytest tests for Stage 2 — Event Lifecycle Engine (AT06-AT12, AT30)."""
 
 from __future__ import annotations
 
 import sys
 from pathlib import Path
-from datetime import date, timedelta
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.import_annual_planner import import_from_csv, validate_mandatory
-from build import (
+from scripts.event_lifecycle import (
     load_event_policy,
     _resolve_build_now,
     compute_event_status,

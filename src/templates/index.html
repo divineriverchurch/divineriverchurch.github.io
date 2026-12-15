@@ -381,9 +381,11 @@
         </div>
 
 
-        {% if home.events.show_published_events and events %}
+        {% set home_events = ongoing_events + upcoming_events %}
 
-            {% set featured_event = events[0] %}
+        {% if home.events.show_published_events and home_events %}
+
+            {% set featured_event = home_events[0] %}
 
             <div class="home-event-feature">
 
@@ -513,7 +515,7 @@
         <div class="home-empty-state">
 
             <p>
-                {{ home.events.empty_message }}
+                {{ event_policy.lifecycle.empty_state_message if event_policy and event_policy.lifecycle and event_policy.lifecycle.empty_state_message else "No upcoming events have been published" }}
             </p>
 
         </div>

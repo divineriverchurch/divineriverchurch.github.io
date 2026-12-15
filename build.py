@@ -10,6 +10,12 @@ from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
+from scripts.event_lifecycle import (
+    _resolve_build_now,
+    compute_event_collections,
+    compute_event_status,
+)
+
 
 # ============================================================
 # PATHS
@@ -2399,6 +2405,23 @@ def prepare_context(
     )
 
     # --------------------------------------------------------
+    # Event lifecycle collections
+    # --------------------------------------------------------
+
+    event_policy = load_event_policy()
+
+    build_now = _resolve_build_now()
+
+    event_collections = compute_event_collections(
+        data["events"].get(
+            "events",
+            [],
+        ),
+        event_policy,
+        build_now,
+    )
+
+    # --------------------------------------------------------
     # Testimonials
     # --------------------------------------------------------
 
@@ -2481,6 +2504,11 @@ def prepare_context(
         "programmes": programmes,
         "sermons": sermons,
         "events": events,
+        "upcoming_events": event_collections["upcoming"],
+        "ongoing_events": event_collections["ongoing"],
+        "previous_events": event_collections["previous"],
+        "event_policy": event_policy,
+        "build_now": build_now.isoformat(),
         "testimonials": testimonials,
 
         # Navigation

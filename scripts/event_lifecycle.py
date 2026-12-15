@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
+from typing import Any
 from zoneinfo import ZoneInfo
 
 PROJECT_ROOT = Path(".").resolve()
@@ -39,10 +40,20 @@ def _clamp_day_to_month(day: int, month: int, year: int) -> int:
     return min(day, _month_days[month - 1])
 
 
-def compute_event_status(event, policy, build_now=None):
+def _resolve_build_date(build_now=None) -> date:
     if build_now is None:
         build_now = _resolve_build_now()
-    tz = ZoneInfo(policy.get("timezone", "Africa/Kampala"))
+    if isinstance(build_now, datetime):
+        if build_now.tzinfo is not None:
+            build_now = build_now.astimezone(ZoneInfo("Africa/Kampala"))
+        return build_now.date()
+    if isinstance(build_now, date):
+        return build_now
+    return _resolve_build_now().date()
+
+
+def compute_event_status(event, policy, build_now=None):
+    build_date = _resolve_build_date(build_now)
     lead_months = policy.get("default_publish_lead_months", 2)
     published = event.get("published", False)
     editorial = event.get("editorial", "draft" if not published else "approved")
@@ -74,15 +85,19 @@ def compute_event_status(event, policy, build_now=None):
         publish_from = date(year, month, _clamp_day_to_month(event_date.day, month, year))
     else:
         publish_from = None
-    if not event_date:
+    if editorial in ("draft", "rejected") or admin_state in ("cancelled", "postponed"):
         temporal = "Previous"
-    elif editorial in ("draft", "rejected") or admin_state in ("cancelled", "postponed"):
+    elif not event_date:
         temporal = "Previous"
-    elif publish_from and build_now < publish_from:
+    elif end_date and end_date < build_date:
+        temporal = "Previous"
+    elif event_date < build_date <= end_date:
+        temporal = "Ongoing"
+    elif publish_from and build_date < publish_from:
         temporal = "Scheduled"
-    elif publish_from and build_now >= publish_from:
+    elif publish_from and build_date >= publish_from:
         temporal = "Upcoming"
-    elif event_date and end_date and event_date <= end_date:
+    elif event_date <= build_date <= end_date:
         temporal = "Ongoing"
     else:
         temporal = "Previous"
@@ -96,19 +111,24 @@ def compute_event_status(event, policy, build_now=None):
     }
 
 
-def compute_event_collections(events, policy, build_now=None):
-    if build_now is None:
-        build_now = _resolve_build_now()
+def _resolve_look_back_months(policy: dict[str, Any]):
     decisions = policy.get("decisions", {})
-    look_back_months = decisions.get("DEC-01", {}).get("archive_look_back_months")
+    if isinstance(decisions, dict):
+        dec_01 = decisions.get("DEC-01")
+        if isinstance(dec_01, dict):
+            return dec_01.get("archive_look_back_months")
+    return policy.get("archive_look_back_months")
+
+
+def compute_event_collections(events, policy, build_now=None):
+    build_date = _resolve_build_date(build_now)
+    look_back_months = _resolve_look_back_months(policy)
     collections = {"upcoming": [], "ongoing": [], "previous": []}
     for event in events:
-        if event.get("source_year") == 2026 and not event.get("published"):
+        if event.get("source_year") == 2026:
             continue
         status = compute_event_status(event, policy, build_now)
         if status["editorial"] in ("draft", "rejected") or status["administrative"] in ("cancelled", "postponed"):
-            if status["temporal"] == "Previous" and status["editorial"] == "approved":
-                collections["previous"].append(event)
             continue
         if status["temporal"] == "Upcoming":
             collections["upcoming"].append(event)
@@ -118,10 +138,14 @@ def compute_event_collections(events, policy, build_now=None):
             collections["previous"].append(event)
     collections["upcoming"].sort(key=lambda e: e.get("date", "9999-12-31"))
     collections["ongoing"].sort(key=lambda e: e.get("start_time", "23:59") if e.get("start_time") else "00:00")
-    if look_back_months is not None:
-        collections["previous"].sort(key=lambda e: e.get("end_date", "1970-01-01"), reverse=True)
-    else:
-        collections["previous"].sort(key=lambda e: e.get("end_date", "1970-01-01"), reverse=True)
+    if isinstance(look_back_months, int) and look_back_months > 0:
+        cutoff = build_date - timedelta(days=look_back_months * 31)
+        collections["previous"] = [
+            event
+            for event in collections["previous"]
+            if (event.get("end_date") or event.get("date") or "1970-01-01") >= cutoff.isoformat()
+        ]
+    collections["previous"].sort(key=lambda e: e.get("end_date", "1970-01-01"), reverse=True)
     return collections
 
 
