@@ -1,15 +1,22 @@
+import os
+
+os.makedirs("tests", exist_ok=True)
+
+test_code = '''
 """pytest tests for Stage 2 — Event Lifecycle Engine (AT06-AT12, AT30)."""
 
 from __future__ import annotations
 
 import sys
 from pathlib import Path
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.event_lifecycle import (
+from scripts.import_annual_planner import import_from_csv, validate_mandatory
+from build import (
     load_event_policy,
     _resolve_build_now,
     compute_event_status,
@@ -216,3 +223,8 @@ def test_AT30_home_renders_honest_empty_state_no_past_events():
     assert len(collections["upcoming"]) == 0
     assert len(collections["previous"]) == 0
     assert len(collections["ongoing"]) == 0
+'''
+
+with open("tests/test_lifecycle_engine.py", "w") as f:
+    f.write(test_code)
+print("Test file written")

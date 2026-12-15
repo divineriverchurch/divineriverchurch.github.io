@@ -78,13 +78,9 @@ def compute_event_status(event, policy, build_now=None):
         temporal = "Previous"
     elif editorial in ("draft", "rejected") or admin_state in ("cancelled", "postponed"):
         temporal = "Previous"
-        if not event_date:
-        temporal = "Previous"
-    elif editorial in ("draft", "rejected") or admin_state in ("cancelled", "postponed"):
-        temporal = "Previous"
-    elif publish_from and build_now.date() < publish_from:
+    elif publish_from and build_now < publish_from:
         temporal = "Scheduled"
-        elif publish_from and build_now.date() >= publish_from:
+    elif publish_from and build_now >= publish_from:
         temporal = "Upcoming"
     elif event_date and end_date and event_date <= end_date:
         temporal = "Ongoing"
@@ -104,7 +100,7 @@ def compute_event_collections(events, policy, build_now=None):
     if build_now is None:
         build_now = _resolve_build_now()
     decisions = policy.get("decisions", {})
-    look_back_months = decisions.get("DEC-01")
+    look_back_months = decisions.get("DEC-01", {}).get("archive_look_back_months")
     collections = {"upcoming": [], "ongoing": [], "previous": []}
     for event in events:
         if event.get("source_year") == 2026 and not event.get("published"):
