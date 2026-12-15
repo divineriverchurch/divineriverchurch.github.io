@@ -1,5 +1,6 @@
 # Python virtual environment
 ch1/
+.venv/
 
 # Python cache
 __pycache__/
@@ -25,3 +26,6 @@ Thumbs.db
 # VS Code local settings
 .vscode/
 .opencode
+
+# Local scratch files
+sys
