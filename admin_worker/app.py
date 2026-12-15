@@ -1,0 +1,530 @@
+from __future__ import annotations
+
+import copy
+import json
+import os
+import re
+import threading
+import uuid
+from dataclasses import dataclass, field
+from typing import Any, Mapping, Protocol
+
+from scripts.event_videos import EventVideoError, youtube_video_id
+
+from .audit import AuditEntry, AuditLog, utc_timestamp
+from .auth import (
+    AdminConfig,
+    AuthError,
+    ConfigurationError,
+    CsrfProtector,
+    ForbiddenError,
+    Identity,
+    build_authenticator,
+    check_origin,
+    guard_mock_auth,
+)
+from .github_app import GitHubAppError, GitHubPR
+from .rbac import require_permission
+
+
+DRAFT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+EVENT_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,79}$")
+CHANGE_TYPES = frozenset({"content", "media", "code", "template", "script"})
+PROTECTED_DRAFT_FIELDS = frozenset(
+    {
+        "approved_by",
+        "approval_status",
+        "approved_at",
+        "created_by",
+        "created_by_role",
+        "created_at",
+        "updated_at",
+        "source_revision",
+        "status",
+    }
+)
+
+
+class ApiError(Exception):
+    status = 400
+    code = "bad_request"
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+class NotFoundError(ApiError):
+    status = 404
+    code = "not_found"
+
+
+class ConflictError(ApiError):
+    status = 409
+    code = "conflict"
+
+
+@dataclass(frozen=True)
+class Response:
+    status: int
+    body: Mapping[str, Any]
+    headers: Mapping[str, str] = field(default_factory=dict)
+
+
+class GitHubAdapter(Protocol):
+    def create_draft_pr(self, draft: Mapping[str, Any]) -> GitHubPR: ...
+
+
+class DraftStore:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._drafts: dict[str, dict[str, Any]] = {}
+
+    def create(self, draft: Mapping[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            draft_id = str(draft["id"])
+            if draft_id in self._drafts:
+                raise ConflictError("A draft with this identifier already exists.")
+            self._drafts[draft_id] = copy.deepcopy(dict(draft))
+            return copy.deepcopy(self._drafts[draft_id])
+
+    def get(self, draft_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            draft = self._drafts.get(draft_id)
+            return copy.deepcopy(draft) if draft else None
+
+    def update(self, draft_id: str, changes: Mapping[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            draft = self._drafts.get(draft_id)
+            if draft is None:
+                raise NotFoundError("Draft not found.")
+            draft.update(copy.deepcopy(dict(changes)))
+            return copy.deepcopy(draft)
+
+    def list_for(self, identity: Identity) -> list[dict[str, Any]]:
+        with self._lock:
+            drafts = [
+                copy.deepcopy(draft)
+                for draft in self._drafts.values()
+                if identity.role != "media_editor" or draft["created_by"] == identity.email
+            ]
+        return sorted(drafts, key=lambda item: (item["created_at"], item["id"]))
+
+    def count(self) -> int:
+        with self._lock:
+            return len(self._drafts)
+
+
+class CleanupStore:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._requests: dict[str, dict[str, Any]] = {}
+
+    def create(self, request: Mapping[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            request_id = str(request["id"])
+            self._requests[request_id] = copy.deepcopy(dict(request))
+            return copy.deepcopy(self._requests[request_id])
+
+    def get(self, request_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            request = self._requests.get(request_id)
+            return copy.deepcopy(request) if request else None
+
+    def update(self, request_id: str, changes: Mapping[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            request = self._requests.get(request_id)
+            if request is None:
+                raise NotFoundError("Cleanup request not found.")
+            request.update(copy.deepcopy(dict(changes)))
+            return copy.deepcopy(request)
+
+
+def _header(headers: Mapping[str, str], name: str) -> str | None:
+    wanted = name.casefold()
+    for key, value in headers.items():
+        if key.casefold() == wanted:
+            return value
+    return None
+
+
+def _require_string(value: Any, field_name: str, *, maximum: int = 500) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ApiError(f"{field_name} is required.")
+    text = value.strip()
+    if len(text) > maximum:
+        raise ApiError(f"{field_name} is too long.")
+    return text
+
+
+def _optional_string(value: Any, field_name: str, *, maximum: int = 2000) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ApiError(f"{field_name} must be text.")
+    text = value.strip()
+    if len(text) > maximum:
+        raise ApiError(f"{field_name} is too long.")
+    return text or None
+
+
+def _validate_video_links(value: Any) -> list[str]:
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise ApiError("video_links must be a list.")
+    links: list[str] = []
+    for item in value:
+        link = _require_string(item, "video_links item", maximum=500)
+        try:
+            youtube_video_id(link)
+        except EventVideoError as exc:
+            raise ApiError("Every video link must be a valid YouTube URL.") from exc
+        links.append(link)
+    return links
+
+
+def _validate_media_requests(value: Any) -> list[dict[str, Any]]:
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise ApiError("media_requests must be a list.")
+    requests: list[dict[str, Any]] = []
+    for item in value:
+        if not isinstance(item, dict):
+            raise ApiError("Each media request must be an object.")
+        path = _require_string(item.get("path"), "media request path", maximum=300)
+        if path.startswith("/") or "\\" in path or ".." in path.split("/"):
+            raise ApiError("Media request paths must be relative staging paths.")
+        request = {"path": path}
+        alt = _optional_string(item.get("alt"), "media request alt text", maximum=500)
+        if alt:
+            request["alt"] = alt
+        requests.append(request)
+    return requests
+
+
+def _validate_details(value: Any) -> dict[str, Any]:
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ApiError("details must be an object.")
+    encoded = json.dumps(value, ensure_ascii=False)
+    if len(encoded.encode("utf-8")) > 100_000:
+        raise ApiError("details is too large.")
+    return copy.deepcopy(value)
+
+
+class AdminAPI:
+    def __init__(
+        self,
+        config: AdminConfig,
+        *,
+        authenticator: Any | None = None,
+        github: GitHubAdapter | None = None,
+        audit: AuditLog | None = None,
+        drafts: DraftStore | None = None,
+        cleanups: CleanupStore | None = None,
+        environ: Mapping[str, str] | None = None,
+    ) -> None:
+        self.config = config
+        self.environ = dict(os.environ if environ is None else environ)
+        if config.auth_mode.strip().lower() == "mock":
+            guard_mock_auth(config, self.environ)
+        self.authenticator = authenticator or build_authenticator(config, self.environ)
+        self.csrf = CsrfProtector(config)
+        self.github = github
+        self.audit = audit or AuditLog(config.audit_path, config.clock)
+        self.drafts = drafts or DraftStore()
+        self.cleanups = cleanups or CleanupStore()
+
+    def handle(
+        self,
+        method: str,
+        path: str,
+        headers: Mapping[str, str],
+        body: bytes = b"",
+        environ: Mapping[str, str] | None = None,
+    ) -> Response:
+        request_environ = dict(self.environ if environ is None else environ)
+        try:
+            identity = self.authenticator.authenticate(headers, request_environ)
+            check_origin(self.config, headers)
+            route = path.split("?", 1)[0].rstrip("/") or "/"
+            if method.upper() == "POST" and route != "/admin/session":
+                token = _header(headers, "X-CSRF-Token")
+                if not self.csrf.verify(token, identity):
+                    raise ForbiddenError("A valid CSRF token is required.")
+            return self._dispatch(method.upper(), route, identity, headers, body)
+        except AuthError as exc:
+            return self._error(exc.status, exc.code, exc.message)
+        except ApiError as exc:
+            return self._error(exc.status, exc.code, exc.message)
+        except GitHubAppError:
+            return self._error(502, "github_error", "The draft pull request could not be created.")
+        except ConfigurationError:
+            return self._error(500, "configuration_error", "The admin service is not configured.")
+        except (ValueError, TypeError, json.JSONDecodeError):
+            return self._error(400, "bad_request", "The request body is invalid.")
+
+    def _dispatch(
+        self,
+        method: str,
+        route: str,
+        identity: Identity,
+        headers: Mapping[str, str],
+        body: bytes,
+    ) -> Response:
+        if method == "POST" and route == "/admin/session":
+            return self._session(identity)
+        if method == "GET" and route == "/admin/drafts":
+            return self._read_drafts(identity)
+        if method == "POST" and route == "/admin/drafts":
+            return self._submit_draft(identity, body)
+        if method == "POST" and route == "/admin/preview":
+            return self._request_preview(identity, body)
+        if method == "POST" and route == "/admin/approve":
+            return self._approve_content(identity, body)
+        if method == "POST" and route == "/admin/cleanup":
+            return self._request_cleanup(identity, body)
+        match = re.fullmatch(r"/admin/cleanup/([A-Za-z0-9_-]+)/approve", route)
+        if method == "POST" and match:
+            return self._approve_cleanup(identity, match.group(1), body)
+        return self._error(404, "not_found", "Route not found.")
+
+    def _session(self, identity: Identity) -> Response:
+        return Response(
+            200,
+            {
+                "actor": identity.email,
+                "role": identity.role,
+                "csrf_token": self.csrf.issue(identity),
+                "source_revision": self.config.source_revision,
+                "expires_in": 3600,
+            },
+        )
+
+    def _read_drafts(self, identity: Identity) -> Response:
+        require_permission(identity, "read_drafts")
+        return Response(200, {"drafts": self.drafts.list_for(identity)})
+
+    def _submit_draft(self, identity: Identity, body: bytes) -> Response:
+        require_permission(identity, "submit_draft")
+        if not self.config.source_revision:
+            raise ConfigurationError("A server-side source revision is required.")
+        payload = self._json_body(body)
+        if not self._is_allowed_submitter(identity, payload):
+            raise ForbiddenError("Your role is not permitted to submit this change.")
+        event_id = _require_string(payload.get("event_id"), "event_id", maximum=80)
+        if not EVENT_ID_RE.fullmatch(event_id):
+            raise ApiError("event_id is invalid.")
+        title = _require_string(payload.get("title"), "title", maximum=200)
+        change_type = _optional_string(payload.get("change_type"), "change_type", maximum=30) or "content"
+        change_type = change_type.lower()
+        if change_type not in CHANGE_TYPES:
+            raise ApiError("change_type is invalid.")
+        if change_type in {"code", "template", "script"}:
+            require_permission(identity, "modify_code")
+        details = _validate_details(payload.get("details"))
+        video_links = _validate_video_links(payload.get("video_links"))
+        media_requests = _validate_media_requests(payload.get("media_requests"))
+        now = utc_timestamp(self.config.clock)
+        draft_id = uuid.uuid4().hex
+        draft: dict[str, Any] = {
+            "id": draft_id,
+            "event_id": event_id,
+            "title": title,
+            "change_type": change_type,
+            "details": details,
+            "video_links": video_links,
+            "media_requests": media_requests,
+            "status": "draft",
+            "approval_status": "pending",
+            "approved_by": None,
+            "approved_at": None,
+            "created_by": identity.email,
+            "created_by_role": identity.role,
+            "created_at": now,
+            "updated_at": now,
+            "source_revision": self.config.source_revision,
+            "branch": None,
+            "commit_sha": None,
+            "pr_number": None,
+            "pr_url": None,
+        }
+        if self.github is None:
+            raise ConfigurationError("The GitHub App adapter is not configured.")
+        result = self.github.create_draft_pr(draft)
+        draft.update(
+            {
+                "branch": result.branch,
+                "commit_sha": result.commit_sha,
+                "pr_number": result.pr_number,
+                "pr_url": result.pr_url,
+            }
+        )
+        stored = self.drafts.create(draft)
+        self._record(
+            identity,
+            "draft_submitted",
+            draft_id,
+            result.commit_sha,
+            {"event_id": event_id, "pr_number": result.pr_number},
+        )
+        return Response(201, {"draft": stored})
+
+    def _request_preview(self, identity: Identity, body: bytes) -> Response:
+        require_permission(identity, "request_preview")
+        payload = self._json_body(body)
+        draft_id = _require_string(payload.get("draft_id"), "draft_id", maximum=80)
+        draft = self._draft(draft_id)
+        if identity.role == "media_editor" and draft["created_by"] != identity.email:
+            raise ForbiddenError("You can only request previews for your own drafts.")
+        if draft["status"] not in {"draft", "preview_requested"}:
+            raise ConflictError("This draft is not in a previewable state.")
+        now = utc_timestamp(self.config.clock)
+        updated = self.drafts.update(
+            draft_id,
+            {
+                "status": "preview_requested",
+                "updated_at": now,
+                "preview_requested_by": identity.email,
+                "preview_requested_at": now,
+            },
+        )
+        self._record(identity, "preview_requested", draft_id, draft.get("commit_sha"), {})
+        return Response(202, {"draft": updated})
+
+    def _approve_content(self, identity: Identity, body: bytes) -> Response:
+        require_permission(identity, "approve_content")
+        payload = self._json_body(body)
+        draft_id = _require_string(payload.get("draft_id"), "draft_id", maximum=80)
+        draft = self._draft(draft_id)
+        if draft["created_by"] == identity.email:
+            raise ForbiddenError("Self-approval is not permitted.")
+        if draft["status"] != "preview_requested":
+            raise ConflictError("A preview must be requested before content approval.")
+        now = utc_timestamp(self.config.clock)
+        updated = self.drafts.update(
+            draft_id,
+            {
+                "status": "approved",
+                "approval_status": "approved",
+                "approved_by": identity.email,
+                "approved_at": now,
+                "updated_at": now,
+            },
+        )
+        self._record(identity, "content_approved", draft_id, draft.get("commit_sha"), {})
+        return Response(200, {"draft": updated})
+
+    def _request_cleanup(self, identity: Identity, body: bytes) -> Response:
+        require_permission(identity, "request_cleanup")
+        payload = self._json_body(body)
+        draft_id = _require_string(payload.get("draft_id"), "draft_id", maximum=80)
+        draft = self._draft(draft_id)
+        reason = _optional_string(payload.get("reason"), "reason", maximum=500)
+        now = utc_timestamp(self.config.clock)
+        request_id = uuid.uuid4().hex
+        request = {
+            "id": request_id,
+            "draft_id": draft_id,
+            "reason": reason,
+            "status": "pending",
+            "requested_by": identity.email,
+            "requested_by_role": identity.role,
+            "requested_at": now,
+            "approved_by": None,
+            "approved_at": None,
+            "source_revision": self.config.source_revision,
+            "commit_sha": draft.get("commit_sha"),
+        }
+        stored = self.cleanups.create(request)
+        self._record(
+            identity,
+            "cleanup_requested",
+            request_id,
+            draft.get("commit_sha"),
+            {"draft_id": draft_id},
+        )
+        return Response(202, {"cleanup": stored})
+
+    def _approve_cleanup(self, identity: Identity, request_id: str, body: bytes) -> Response:
+        require_permission(identity, "approve_cleanup")
+        if not DRAFT_ID_RE.fullmatch(request_id):
+            raise ApiError("Cleanup request identifier is invalid.")
+        request = self.cleanups.get(request_id)
+        if request is None:
+            raise NotFoundError("Cleanup request not found.")
+        if request["status"] != "pending":
+            raise ConflictError("This cleanup request is not pending.")
+        if request["requested_by"] == identity.email:
+            raise ForbiddenError("Self-approval is not permitted for destructive actions.")
+        self._json_body(body, allow_empty=True)
+        now = utc_timestamp(self.config.clock)
+        updated = self.cleanups.update(
+            request_id,
+            {
+                "status": "approved",
+                "approved_by": identity.email,
+                "approved_at": now,
+            },
+        )
+        self._record(
+            identity,
+            "cleanup_approved",
+            request_id,
+            request.get("commit_sha"),
+            {"draft_id": request["draft_id"]},
+        )
+        return Response(200, {"cleanup": updated})
+
+    def _draft(self, draft_id: str) -> dict[str, Any]:
+        if not DRAFT_ID_RE.fullmatch(draft_id):
+            raise ApiError("draft_id is invalid.")
+        draft = self.drafts.get(draft_id)
+        if draft is None:
+            raise NotFoundError("Draft not found.")
+        return draft
+
+    def _is_allowed_submitter(self, identity: Identity, payload: Mapping[str, Any]) -> bool:
+        for protected in PROTECTED_DRAFT_FIELDS:
+            if protected in payload:
+                payload.pop(protected, None)
+        return True
+
+    def _record(
+        self,
+        identity: Identity,
+        action: str,
+        target: str,
+        commit_sha: str | None,
+        metadata: Mapping[str, Any],
+    ) -> AuditEntry:
+        return self.audit.append(
+            actor=identity.email,
+            role=identity.role,
+            source_revision=self.config.source_revision,
+            action=action,
+            target=target,
+            commit_sha=commit_sha,
+            metadata=metadata,
+        )
+
+    def _json_body(self, body: bytes, *, allow_empty: bool = False) -> dict[str, Any]:
+        if not body:
+            if allow_empty:
+                return {}
+            raise ApiError("A JSON request body is required.")
+        if len(body) > 1_000_000:
+            raise ApiError("The request body is too large.")
+        try:
+            payload = json.loads(body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ApiError("The request body must be valid JSON.") from exc
+        if not isinstance(payload, dict):
+            raise ApiError("The request body must be a JSON object.")
+        return payload
+
+    def _error(self, status: int, code: str, message: str) -> Response:
+        return Response(status, {"error": {"code": code, "message": message}})
