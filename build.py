@@ -2658,6 +2658,14 @@ def prepare_context(
 
         # Navigation
         "navigation": navigation,
+
+        # Deployment metadata
+        "base_url": resolve_base_url(
+            site_data.get(
+                "site",
+                {},
+            )
+        ),
     }
 
 
@@ -2742,6 +2750,15 @@ def render_pages(
             )
         )
 
+        canonical_url = (
+            f"{shared_context['base_url']}/"
+            if page["slug"] == ""
+            else (
+                f"{shared_context['base_url']}/"
+                f"{page['slug']}/"
+            )
+        )
+
         context = {
             **shared_context,
             "current_page": (
@@ -2749,6 +2766,7 @@ def render_pages(
                 or "home"
             ),
             "page_name": page["name"],
+            "canonical_url": canonical_url,
         }
 
         html = template.render(
@@ -3065,6 +3083,8 @@ def build() -> None:
         data
     )
 
+    base_url = context["base_url"]
+
     print(
         "4. Cleaning dist/..."
     )
@@ -3096,10 +3116,6 @@ def build() -> None:
 
     print(
         "8. Generating supporting files..."
-    )
-
-    base_url = resolve_base_url(
-        context["site"]
     )
 
     generate_404(
