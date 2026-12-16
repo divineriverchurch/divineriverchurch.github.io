@@ -34,6 +34,30 @@ draft content.
 | `GITHUB_APP_INSTALLATION_ID` | `REPLACE_WITH_GITHUB_APP_INSTALLATION_ID` |
 | `GITHUB_APP_PRIVATE_KEY` | `REPLACE_WITH_PEM_FROM_SECRET_STORE` |
 
+## Start locally
+
+Install the dependencies from the repository root, then start the WSGI
+application with mock authentication:
+
+```bash
+export ADMIN_ENV=local
+export ADMIN_AUTH_MODE=mock
+export ADMIN_CSRF_SECRET='replace-with-at-least-16-random-characters'
+export ADMIN_ROLE_MAP='{"you@example.test":"administrator"}'
+export ADMIN_SOURCE_REVISION=local-dev
+python3 -c "from wsgiref.simple_server import make_server; from admin_worker.wsgi import application; make_server('127.0.0.1', 8001, application).serve_forever()"
+```
+
+Create a local session:
+
+```bash
+curl -X POST http://127.0.0.1:8001/admin/session \
+  -H 'X-Mock-Email: you@example.test'
+```
+
+The development server is for local use only. Draft submission also requires
+the GitHub App variables listed above.
+
 ## Local tests only
 
 `ADMIN_AUTH_MODE=mock` is acceptable only when `ADMIN_ENV=local` and no

@@ -11,11 +11,29 @@ from .auth import (
     MockAuthenticator,
     build_authenticator,
 )
+from .gallery_media import (
+    BackupVerificationError,
+    CleanupBlockedError,
+    CleanupDisabledError,
+    GalleryDisabledError,
+    GalleryError,
+    GalleryForbiddenError,
+    GalleryNotFoundError,
+    GalleryService,
+    GalleryValidationError,
+    LocalGalleryStorage,
+    RetentionError,
+    RevisionConflictError,
+    compute_manifest_sha256,
+)
 from .github_app import GitHubAppAdapter, GitHubAppError, GitHubPR
 
 __all__ = [
     "AdminAPI",
     "AdminConfig",
+    "BackupVerificationError",
+    "CleanupBlockedError",
+    "CleanupDisabledError",
     "AuditEntry",
     "AuditLog",
     "AuthError",
@@ -24,6 +42,13 @@ __all__ = [
     "CsrfProtector",
     "DraftStore",
     "ForbiddenError",
+    "GalleryDisabledError",
+    "GalleryError",
+    "GalleryForbiddenError",
+    "GalleryNotFoundError",
+    "GalleryService",
+    "GalleryValidationError",
+    "LocalGalleryStorage",
     "GitHubAppAdapter",
     "GitHubAppError",
     "GitHubPR",
@@ -31,5 +56,8 @@ __all__ = [
     "MockAuthForbidden",
     "MockAuthenticator",
     "Response",
+    "RetentionError",
+    "RevisionConflictError",
     "build_authenticator",
+    "compute_manifest_sha256",
 ]

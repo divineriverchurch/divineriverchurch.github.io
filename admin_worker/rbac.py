@@ -17,6 +17,17 @@ PERMISSIONS: Mapping[str, frozenset[str]] = {
     "request_cleanup": frozenset({"administrator"}),
     "approve_cleanup": frozenset({"administrator"}),
     "modify_code": frozenset({"administrator", "developer"}),
+    "read_gallery": frozenset(
+        {"media_editor", "content_approver", "administrator", "developer", "automation"}
+    ),
+    "request_gallery_replacement": frozenset(
+        {"media_editor", "administrator", "developer", "automation"}
+    ),
+    "approve_gallery_replacement": frozenset({"content_approver", "administrator"}),
+    "publish_gallery": frozenset({"media_editor", "administrator", "developer"}),
+    "rollback_gallery": frozenset({"administrator", "developer"}),
+    "request_gallery_cleanup": frozenset({"administrator"}),
+    "approve_gallery_cleanup": frozenset({"administrator"}),
 }
 
 

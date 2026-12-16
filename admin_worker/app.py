@@ -23,6 +23,14 @@ from .auth import (
     check_origin,
     guard_mock_auth,
 )
+from .gallery_media import (
+    CleanupDisabledError,
+    GalleryDisabledError,
+    GalleryError,
+    GalleryService,
+    GalleryValidationError,
+    LocalGalleryStorage,
+)
 from .github_app import GitHubAppError, GitHubPR
 from .rbac import require_permission
 
@@ -225,6 +233,8 @@ class AdminAPI:
         audit: AuditLog | None = None,
         drafts: DraftStore | None = None,
         cleanups: CleanupStore | None = None,
+        gallery: GalleryService | None = None,
+        gallery_storage: LocalGalleryStorage | None = None,
         environ: Mapping[str, str] | None = None,
     ) -> None:
         self.config = config
@@ -237,6 +247,18 @@ class AdminAPI:
         self.audit = audit or AuditLog(config.audit_path, config.clock)
         self.drafts = drafts or DraftStore()
         self.cleanups = cleanups or CleanupStore()
+        self.gallery = gallery
+        if self.gallery is None and (gallery_storage is not None or config.gallery_backup_root):
+            storage = gallery_storage or LocalGalleryStorage(config.gallery_backup_root or "")
+            self.gallery = GalleryService(
+                storage,
+                audit=self.audit,
+                clock=config.clock,
+                cleanup_days=config.gallery_cleanup_days,
+                max_file_bytes=config.gallery_max_file_bytes,
+                max_total_bytes=config.gallery_max_total_bytes,
+                max_dimension=config.gallery_max_dimension,
+            )
 
     def handle(
         self,
@@ -259,6 +281,8 @@ class AdminAPI:
         except AuthError as exc:
             return self._error(exc.status, exc.code, exc.message)
         except ApiError as exc:
+            return self._error(exc.status, exc.code, exc.message)
+        except GalleryError as exc:
             return self._error(exc.status, exc.code, exc.message)
         except GitHubAppError:
             return self._error(502, "github_error", "The draft pull request could not be created.")
@@ -290,6 +314,26 @@ class AdminAPI:
         match = re.fullmatch(r"/admin/cleanup/([A-Za-z0-9_-]+)/approve", route)
         if method == "POST" and match:
             return self._approve_cleanup(identity, match.group(1), body)
+        match = re.fullmatch(r"/admin/gallery/events/([a-z0-9][a-z0-9-]{1,79})", route)
+        if method == "GET" and match:
+            return self._read_gallery(identity, match.group(1))
+        if method == "POST" and route == "/admin/gallery/replacements":
+            return self._create_gallery_replacement(identity, body)
+        match = re.fullmatch(r"/admin/gallery/replacements/([A-Za-z0-9_-]+)/approve", route)
+        if method == "POST" and match:
+            return self._approve_gallery_replacement(identity, match.group(1), body)
+        match = re.fullmatch(r"/admin/gallery/replacements/([A-Za-z0-9_-]+)/publish", route)
+        if method == "POST" and match:
+            return self._publish_gallery_replacement(identity, match.group(1), body)
+        if method == "POST" and route == "/admin/gallery/rollback":
+            return self._rollback_gallery(identity, body)
+        if method == "POST" and route == "/admin/gallery/cleanup/preview":
+            return self._preview_gallery_cleanup(identity, body)
+        if method == "POST" and route == "/admin/gallery/cleanup/requests":
+            return self._request_gallery_cleanup(identity, body)
+        match = re.fullmatch(r"/admin/gallery/cleanup/requests/([A-Za-z0-9_-]+)/approve", route)
+        if method == "POST" and match:
+            return self._approve_gallery_cleanup(identity, match.group(1), body)
         return self._error(404, "not_found", "Route not found.")
 
     def _session(self, identity: Identity) -> Response:
@@ -479,6 +523,144 @@ class AdminAPI:
         )
         return Response(200, {"cleanup": updated})
 
+    def _gallery_service(self) -> GalleryService:
+        if self.gallery is None:
+            raise GalleryDisabledError("Gallery media storage is not configured.")
+        return self.gallery
+
+    def _read_gallery(self, identity: Identity, event_id: str) -> Response:
+        require_permission(identity, "read_gallery")
+        service = self._gallery_service()
+        return Response(200, {"gallery": service.current_manifest(event_id)})
+
+    def _create_gallery_replacement(self, identity: Identity, body: bytes) -> Response:
+        require_permission(identity, "request_gallery_replacement")
+        service = self._gallery_service()
+        max_body = max(2_000_000, int(self.config.gallery_max_total_bytes * 4 / 3) + 200_000)
+        payload = self._json_body(body, max_bytes=max_body)
+        event_id = _require_string(payload.get("event_id"), "event_id", maximum=80)
+        images_value = payload.get("images")
+        if not isinstance(images_value, list):
+            raise GalleryValidationError("images must be a list.")
+        images = []
+        for raw in images_value:
+            if not isinstance(raw, dict):
+                raise GalleryValidationError("Each replacement image must be an object.")
+            item = dict(raw)
+            if "data_base64" in item:
+                item["data"] = item.pop("data_base64")
+            images.append(item)
+        expected_manifest_sha = _optional_string(
+            payload.get("expected_manifest_sha256"), "expected_manifest_sha256", maximum=128
+        )
+        expected_source_revision = _optional_string(
+            payload.get("expected_source_revision"), "expected_source_revision", maximum=200
+        )
+        request = service.create_replacement(
+            identity.email,
+            identity.role,
+            event_id,
+            images=images,
+            expected_image_count=payload.get("expected_image_count"),
+            expected_manifest_sha256=expected_manifest_sha,
+            source_revision=self.config.source_revision,
+            expected_source_revision=expected_source_revision,
+            poster=payload.get("poster"),
+        )
+        return Response(201, {"replacement": request})
+
+    def _approve_gallery_replacement(self, identity: Identity, request_id: str, body: bytes) -> Response:
+        require_permission(identity, "approve_gallery_replacement")
+        service = self._gallery_service()
+        payload = self._json_body(body, allow_empty=True)
+        raw_event_id = payload.get("event_id")
+        event_id = (
+            service.event_for_request(request_id)
+            if raw_event_id is None
+            else _require_string(raw_event_id, "event_id", maximum=80)
+        )
+        request = service.approve_replacement(identity.email, identity.role, event_id, request_id)
+        return Response(200, {"replacement": request})
+
+    def _publish_gallery_replacement(self, identity: Identity, request_id: str, body: bytes) -> Response:
+        require_permission(identity, "publish_gallery")
+        service = self._gallery_service()
+        payload = self._json_body(body, allow_empty=True)
+        raw_event_id = payload.get("event_id")
+        event_id = (
+            service.event_for_request(request_id)
+            if raw_event_id is None
+            else _require_string(raw_event_id, "event_id", maximum=80)
+        )
+        result = service.publish_replacement(
+            identity.email,
+            identity.role,
+            event_id,
+            request_id,
+            source_revision=self.config.source_revision,
+        )
+        return Response(200, result)
+
+    def _rollback_gallery(self, identity: Identity, body: bytes) -> Response:
+        require_permission(identity, "rollback_gallery")
+        service = self._gallery_service()
+        payload = self._json_body(body)
+        event_id = _require_string(payload.get("event_id"), "event_id", maximum=80)
+        target_version = _optional_string(payload.get("target_version"), "target_version", maximum=80)
+        expected_manifest_sha = _optional_string(
+            payload.get("expected_manifest_sha256"), "expected_manifest_sha256", maximum=128
+        )
+        result = service.rollback(
+            identity.email,
+            identity.role,
+            event_id,
+            target_version=target_version,
+            expected_manifest_sha256=expected_manifest_sha,
+            source_revision=self.config.source_revision,
+        )
+        return Response(200, {"rollback": result})
+
+    def _preview_gallery_cleanup(self, identity: Identity, body: bytes) -> Response:
+        require_permission(identity, "request_gallery_cleanup")
+        if self.gallery is None:
+            raise CleanupDisabledError("Destructive cleanup is disabled because private backup storage is not configured.")
+        payload = self._json_body(body)
+        event_id = _require_string(payload.get("event_id"), "event_id", maximum=80)
+        backup_id = _require_string(payload.get("backup_id"), "backup_id", maximum=80)
+        preview = self.gallery.cleanup_preview(event_id, backup_id)
+        return Response(200, {"preview": preview})
+
+    def _request_gallery_cleanup(self, identity: Identity, body: bytes) -> Response:
+        require_permission(identity, "request_gallery_cleanup")
+        if self.gallery is None:
+            raise CleanupDisabledError("Destructive cleanup is disabled because private backup storage is not configured.")
+        payload = self._json_body(body)
+        event_id = _require_string(payload.get("event_id"), "event_id", maximum=80)
+        backup_id = _require_string(payload.get("backup_id"), "backup_id", maximum=80)
+        reason = _optional_string(payload.get("reason"), "reason", maximum=500)
+        request = self.gallery.request_cleanup(
+            identity.email,
+            identity.role,
+            event_id,
+            backup_id,
+            reason=reason,
+            source_revision=self.config.source_revision,
+        )
+        return Response(202, {"cleanup": request})
+
+    def _approve_gallery_cleanup(self, identity: Identity, request_id: str, body: bytes) -> Response:
+        require_permission(identity, "approve_gallery_cleanup")
+        if self.gallery is None:
+            raise CleanupDisabledError("Destructive cleanup is disabled because private backup storage is not configured.")
+        self._json_body(body, allow_empty=True)
+        request = self.gallery.approve_cleanup(
+            identity.email,
+            identity.role,
+            request_id,
+            source_revision=self.config.source_revision,
+        )
+        return Response(200, {"cleanup": request})
+
     def _draft(self, draft_id: str) -> dict[str, Any]:
         if not DRAFT_ID_RE.fullmatch(draft_id):
             raise ApiError("draft_id is invalid.")
@@ -511,12 +693,18 @@ class AdminAPI:
             metadata=metadata,
         )
 
-    def _json_body(self, body: bytes, *, allow_empty: bool = False) -> dict[str, Any]:
+    def _json_body(
+        self,
+        body: bytes,
+        *,
+        allow_empty: bool = False,
+        max_bytes: int = 1_000_000,
+    ) -> dict[str, Any]:
         if not body:
             if allow_empty:
                 return {}
             raise ApiError("A JSON request body is required.")
-        if len(body) > 1_000_000:
+        if len(body) > max_bytes:
             raise ApiError("The request body is too large.")
         try:
             payload = json.loads(body.decode("utf-8"))

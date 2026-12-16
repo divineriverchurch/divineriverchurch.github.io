@@ -131,6 +131,11 @@ class AdminConfig:
     github_installation_id: str = ""
     github_private_key: str = ""
     audit_path: str | None = None
+    gallery_backup_root: str | None = None
+    gallery_cleanup_days: int = 90
+    gallery_max_file_bytes: int = 10 * 1024 * 1024
+    gallery_max_total_bytes: int = 50 * 1024 * 1024
+    gallery_max_dimension: int = 12000
     clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
 
     @classmethod
@@ -160,6 +165,18 @@ class AdminConfig:
             or env.get("CF_PAGES_COMMIT_SHA", "").strip()
         )
 
+        def positive_int(name: str, default: int) -> int:
+            raw = env.get(name, "").strip()
+            if not raw:
+                return default
+            try:
+                value = int(raw)
+            except ValueError as exc:
+                raise ConfigurationError(f"{name} must be an integer.") from exc
+            if value <= 0:
+                raise ConfigurationError(f"{name} must be positive.")
+            return value
+
         return cls(
             environment=env.get("ADMIN_ENV", "local").strip().lower(),
             auth_mode=env.get("ADMIN_AUTH_MODE", "cloudflare").strip().lower(),
@@ -176,6 +193,15 @@ class AdminConfig:
             github_installation_id=env.get("GITHUB_APP_INSTALLATION_ID", "").strip(),
             github_private_key=env.get("GITHUB_APP_PRIVATE_KEY", "").replace("\\n", "\n").strip(),
             audit_path=env.get("ADMIN_AUDIT_PATH", "").strip() or None,
+            gallery_backup_root=(
+                env.get("ADMIN_GALLERY_BACKUP_ROOT", "").strip()
+                or env.get("ADMIN_GALLERY_STORAGE_ROOT", "").strip()
+                or None
+            ),
+            gallery_cleanup_days=max(90, positive_int("ADMIN_GALLERY_CLEANUP_DAYS", 90)),
+            gallery_max_file_bytes=positive_int("ADMIN_GALLERY_MAX_FILE_BYTES", 10 * 1024 * 1024),
+            gallery_max_total_bytes=positive_int("ADMIN_GALLERY_MAX_TOTAL_BYTES", 50 * 1024 * 1024),
+            gallery_max_dimension=positive_int("ADMIN_GALLERY_MAX_DIMENSION", 12000),
         )
 
 
