@@ -346,16 +346,26 @@ def test_REG01_full_site_build_preserves_navbar_theme_switcher_and_mobile_naviga
         assert 'data-open="false"' in html
         assert "data-nav-toggle" in html
         assert 'aria-controls="primary-navigation"' in html
+        assert "nav-shell header-inner" in html
         assert "data-theme-switcher" in html
         assert 'aria-label="Colour theme"' in html
+        assert 'class="theme-switch"' in html
+        assert "data-theme-thumb" in html
         assert html.count('data-theme-option="system"') == 1
         assert html.count('data-theme-option="light"') == 1
         assert html.count('data-theme-option="dark"') == 1
-        assert 'data-theme-option="system"' in html
-        assert 'aria-pressed="true"' in html
-        assert 'title="Follow system appearance"' in html
+        assert html.count("<svg") >= 3
+        assert 'data-theme-option="light"' in html
+        assert 'aria-label="Light theme"' in html
+        assert 'aria-label="System theme"' in html
+        assert 'aria-label="Dark theme"' in html
         assert 'title="Light theme"' in html
+        assert 'title="System theme"' in html
         assert 'title="Dark theme"' in html
+        assert 'aria-pressed="true"' in html
+        assert "Watch Live ↗" in html
+        assert "site-nav__live" in html
+        assert "site-header__live" in html
         assert html.count('aria-current="page"') == 1
         assert "document.documentElement.dataset.themeMode" in html
         assert "/assets/css/main.css" in html
@@ -363,14 +373,27 @@ def test_REG01_full_site_build_preserves_navbar_theme_switcher_and_mobile_naviga
         assert current_page in html
 
     css = (built_site / "assets" / "css" / "main.css").read_text(encoding="utf-8")
-    assert "backdrop-filter: blur(18px) saturate(160%)" in css
-    assert "border-radius: var(--radius-pill)" in css
-    assert '.theme-switcher__option[aria-pressed="true"]' in css
+    assert "max-width: 1180px" in css
+    assert "border-radius: 22px" in css
+    assert "border-radius: 999px" in css
+    assert "backdrop-filter: blur(16px)" in css
+    assert "-webkit-backdrop-filter: blur(16px)" in css
+    assert "rgba(18, 20, 27, 0.78)" in css
+    assert "rgba(255, 255, 255, 0.84)" in css
+    assert "top: 14px" in css
+    assert "padding: 0 16px" in css
+    assert ".theme-switch-thumb" in css
+    assert "translateX(var(--theme-thumb-x, 30px))" in css
+    assert "cubic-bezier(0.22, 1, 0.36, 1)" in css
+    assert "appearance: none" in css
+    assert '.theme-switch__option[aria-pressed="true"]' in css
     assert "prefers-reduced-motion: reduce" in css
 
     js = (built_site / "assets" / "js" / "main.js").read_text(encoding="utf-8")
     for token in (
         "[data-theme-option]",
+        "[data-theme-switcher]",
+        "--theme-thumb-x",
         "drc-theme",
         "validThemeModes",
         '"system"',
