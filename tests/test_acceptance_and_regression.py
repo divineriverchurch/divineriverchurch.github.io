@@ -346,16 +346,19 @@ def test_REG01_full_site_build_preserves_navbar_theme_switcher_and_mobile_naviga
         assert 'data-open="false"' in html
         assert "data-nav-toggle" in html
         assert 'aria-controls="primary-navigation"' in html
-        assert "nav-shell header-inner" in html
+        assert "nav-shell header-inner nav-pill" in html
         assert "data-theme-switcher" in html
         assert 'aria-label="Colour theme"' in html
         assert 'class="theme-switch"' in html
-        assert "data-theme-thumb" in html
+        assert "data-theme-thumb" not in html
+        assert "theme-switch-thumb" not in html
         assert html.count('data-theme-option="system"') == 1
         assert html.count('data-theme-option="light"') == 1
         assert html.count('data-theme-option="dark"') == 1
+        assert html.count('data-theme-choice="system"') == 1
+        assert html.count('data-theme-choice="light"') == 1
+        assert html.count('data-theme-choice="dark"') == 1
         assert html.count("<svg") >= 3
-        assert 'data-theme-option="light"' in html
         assert 'aria-label="Light theme"' in html
         assert 'aria-label="System theme"' in html
         assert 'aria-label="Dark theme"' in html
@@ -364,36 +367,69 @@ def test_REG01_full_site_build_preserves_navbar_theme_switcher_and_mobile_naviga
         assert 'title="Dark theme"' in html
         assert 'aria-pressed="true"' in html
         assert "Watch Live ↗" in html
-        assert "site-nav__live" in html
-        assert "site-header__live" in html
+        assert html.count("site-nav__live") == 1
+        assert html.count("site-header__live") == 1
         assert html.count('aria-current="page"') == 1
         assert "document.documentElement.dataset.themeMode" in html
         assert "/assets/css/main.css" in html
         assert "/assets/js/main.js" in html
         assert current_page in html
 
+    home_html = (built_site / "index.html").read_text(encoding="utf-8")
+    assert "home-hero-card__inner" in home_html
+    assert "home-live-banner__emblem" in home_html
+    assert "home-live-times" in home_html
+    assert "Sunday" in home_html
+    assert "Wednesday" in home_html
+
     css = (built_site / "assets" / "css" / "main.css").read_text(encoding="utf-8")
+    assert "background: transparent !important;" in css
+    assert "border: none !important;" in css
     assert "max-width: 1180px" in css
-    assert "border-radius: 22px" in css
+    assert "gap: 16px" in css
+    assert "border-radius: 20px" in css
     assert "border-radius: 999px" in css
+    assert "padding: 10px 14px 10px 18px" in css
     assert "backdrop-filter: blur(16px)" in css
     assert "-webkit-backdrop-filter: blur(16px)" in css
-    assert "rgba(18, 20, 27, 0.78)" in css
-    assert "rgba(255, 255, 255, 0.84)" in css
+    assert "rgba(18, 20, 27, 0.82)" in css
+    assert "rgba(255, 255, 255, 0.88)" in css
+    assert "rgba(255, 255, 255, 0.14)" in css
+    assert "rgba(15, 23, 42, 0.12)" in css
+    assert "box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);" in css
+    assert "box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);" in css
     assert "top: 14px" in css
     assert "padding: 0 16px" in css
-    assert ".theme-switch-thumb" in css
-    assert "translateX(var(--theme-thumb-x, 30px))" in css
-    assert "cubic-bezier(0.22, 1, 0.36, 1)" in css
-    assert "appearance: none" in css
-    assert '.theme-switch__option[aria-pressed="true"]' in css
+    assert ".theme-switch-thumb" not in css
+    assert "[data-theme-choice]" in css
+    assert "background: rgba(255, 255, 255, 0.08);" in css
+    assert "background: rgba(15, 23, 42, 0.07);" in css
+    assert "background: var(--accent);" in css
+    assert "box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);" in css
+    assert "box-shadow: 0 2px 6px rgba(15, 23, 42, 0.15);" in css
+    assert "main > section" in css
+    assert "width: calc(100% - 32px);" in css
+    assert "margin: 24px auto;" in css
+    assert "padding: clamp(24px, 4vw, 44px);" in css
+    assert "border-radius: 26px;" in css
+    assert "rgba(24, 26, 34, 0.78)" in css
+    assert "rgba(255, 255, 255, 0.94);" in css
+    assert ".home-hero-card__inner" in css
+    assert "padding: 24px;" in css
+    assert "background: rgba(255, 255, 255, 0.03);" in css
     assert "prefers-reduced-motion: reduce" in css
+
+    responsive_css = (built_site / "assets" / "css" / "responsive.css").read_text(
+        encoding="utf-8"
+    )
+    assert ".site-header__inner" not in responsive_css
+    assert ".section {\n        padding-block:" not in responsive_css
 
     js = (built_site / "assets" / "js" / "main.js").read_text(encoding="utf-8")
     for token in (
         "[data-theme-option]",
+        "[data-theme-choice]",
         "[data-theme-switcher]",
-        "--theme-thumb-x",
         "drc-theme",
         "validThemeModes",
         '"system"',
@@ -405,6 +441,7 @@ def test_REG01_full_site_build_preserves_navbar_theme_switcher_and_mobile_naviga
         "prefers-color-scheme: dark",
     ):
         assert token in js
+    assert "--theme-thumb-x" not in js
 
 
 def load_sync_module(monkeypatch: pytest.MonkeyPatch):

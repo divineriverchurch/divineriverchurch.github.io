@@ -1103,12 +1103,6 @@
 
 @media (min-width: 768px) {
 
-    .section {
-        padding-block:
-            var(--space-8);
-    }
-
-
     /* =====================================================
        Home Featured Event
        ===================================================== */
@@ -1194,86 +1188,6 @@
     }
 
 
-    .site-header__inner {
-        display: grid;
-        grid-template-columns:
-            auto
-            1fr
-            auto;
-
-        padding: 10px 14px 10px 18px;
-
-        border-radius: 999px;
-    }
-
-
-    .site-nav {
-        position: static;
-
-        display: block;
-        justify-self: center;
-
-        margin: 0;
-        padding: 0;
-
-        border: 0;
-        border-radius: 0;
-
-        background: transparent;
-
-        -webkit-backdrop-filter: none;
-        backdrop-filter: none;
-
-        box-shadow: none;
-    }
-
-
-    .site-nav__list {
-        display: flex;
-
-        align-items: center;
-        justify-content: center;
-
-        gap: 5px;
-    }
-
-
-    .site-nav__link {
-        padding: 7px 12px;
-
-        border-radius: 999px;
-    }
-
-
-    .site-nav__live {
-        display: none;
-    }
-
-
-    .site-header__actions {
-        justify-self: end;
-        gap: 10px;
-    }
-
-
-    .site-header__live {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-
-        padding: 9px 18px;
-
-        border-radius: 999px;
-
-        font-weight: 600;
-    }
-
-
-    .nav-toggle {
-        display: none;
-    }
-
-
     .site-footer__grid {
         grid-template-columns:
             1.4fr
@@ -1351,12 +1265,6 @@
 
 @media (min-width: 1280px) {
 
-    .section {
-        padding-block:
-            var(--space-9);
-    }
-
-
     /* =====================================================
        Give Page
        ===================================================== */
@@ -1401,14 +1309,6 @@
             minmax(320px, 0.9fr);
 
         gap: var(--space-8);
-    }
-
-    .home-hero__content {
-        padding-block: var(--space-9);
-    }
-
-    .home-hero-card {
-        padding: var(--space-7);
     }
 
 }

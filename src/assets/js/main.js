@@ -138,7 +138,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const themeOptions = Array.from(
         document.querySelectorAll(
-            "[data-theme-option]"
+            "[data-theme-choice], [data-theme-option]"
         )
     );
 
@@ -196,16 +196,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function updateThemeSwitcher() {
 
-        let activeIndex = -1;
+        if (themeSwitch) {
+            themeSwitch.dataset.themeMode = themeMode;
+        }
 
-        themeOptions.forEach((option, index) => {
+        themeOptions.forEach((option) => {
+
+            const optionMode =
+                option.dataset.themeChoice ||
+                option.dataset.themeOption;
 
             const isActive =
-                option.dataset.themeOption === themeMode;
-
-            if (isActive) {
-                activeIndex = index;
-            }
+                optionMode === themeMode;
 
             option.setAttribute(
                 "aria-pressed",
@@ -218,15 +220,6 @@ document.addEventListener("DOMContentLoaded", () => {
             );
 
         });
-
-        if (themeSwitch && activeIndex >= 0) {
-
-            themeSwitch.style.setProperty(
-                "--theme-thumb-x",
-                `${activeIndex * 30}px`
-            );
-
-        }
 
     }
 
@@ -283,6 +276,7 @@ document.addEventListener("DOMContentLoaded", () => {
             () => {
 
                 applyThemeMode(
+                    option.dataset.themeChoice ||
                     option.dataset.themeOption
                 );
 

@@ -67,60 +67,64 @@
             aria-labelledby="home-hero-card-title"
         >
 
-            <p class="home-hero-card__eyebrow">
-                Plan Your Visit
-            </p>
+            <div class="home-hero-card__inner">
 
-            <h2
-                id="home-hero-card-title"
-                class="home-hero-card__title"
-            >
-                Worship With Us
-            </h2>
+                <p class="home-hero-card__eyebrow">
+                    Plan Your Visit
+                </p>
 
-
-            {% if service_times %}
-
-            <ul class="home-hero-card__services">
-
-                {% for service in service_times %}
-
-                <li class="home-hero-card__service">
-
-                    <span class="home-hero-card__service-name">
-                        {{ service.name }}
-                    </span>
-
-                    <span class="home-hero-card__service-time">
-                        {{ service.display_time_range or service.display_time }}
-                    </span>
-
-                </li>
-
-                {% endfor %}
-
-            </ul>
-
-            {% endif %}
+                <h2
+                    id="home-hero-card-title"
+                    class="home-hero-card__title"
+                >
+                    Worship With Us
+                </h2>
 
 
-            <p class="home-hero-card__location">
-                Nabweru, Wakiso District
-            </p>
+                {% if service_times %}
+
+                <ul class="home-hero-card__services">
+
+                    {% for service in service_times %}
+
+                    <li class="home-hero-card__service">
+
+                        <span class="home-hero-card__service-name">
+                            {{ service.name }}
+                        </span>
+
+                        <span class="home-hero-card__service-time">
+                            {{ service.display_time_range or service.display_time }}
+                        </span>
+
+                    </li>
+
+                    {% endfor %}
+
+                </ul>
+
+                {% endif %}
 
 
-            {% if location.directions_url %}
+                <p class="home-hero-card__location">
+                    Nabweru, Wakiso District
+                </p>
 
-            <a
-                class="button button--secondary home-hero-card__action"
-                href="{{ location.directions_url }}"
-                target="_blank"
-                rel="noopener noreferrer"
-            >
-                Get Directions
-            </a>
 
-            {% endif %}
+                {% if location.directions_url %}
+
+                <a
+                    class="button button--secondary home-hero-card__action"
+                    href="{{ location.directions_url }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    Get Directions
+                </a>
+
+                {% endif %}
+
+            </div>
 
         </aside>
 
@@ -460,7 +464,7 @@
 
             {% if home.livestream.published %}
 
-            <article class="home-media-card">
+            <article class="home-media-card home-media-card--live">
 
                 <p class="home-section__eyebrow">
                     {{ home.livestream.eyebrow }}
@@ -469,6 +473,75 @@
                 <h2>
                     {{ home.livestream.title }}
                 </h2>
+
+                <div class="home-live-banner">
+
+                    <div
+                        class="home-live-banner__emblem"
+                        aria-hidden="true"
+                    >
+                        <img
+                            class="home-live-banner__icon"
+                            src="/assets/images/branding/social/youtube.svg"
+                            alt=""
+                        >
+                        <span class="home-live-banner__badge">
+                            LIVE
+                        </span>
+                    </div>
+
+                    <div class="home-live-banner__content">
+                        <p class="home-live-banner__label">
+                            Official YouTube Broadcast
+                        </p>
+                        <p class="home-live-banner__title">
+                            Join us online
+                        </p>
+                    </div>
+
+                </div>
+
+
+                <div
+                    class="home-live-times"
+                    aria-label="Broadcast times"
+                >
+
+                    {% if service_times %}
+
+                    <div class="home-live-times__row">
+                        <span class="home-live-times__day">
+                            Sunday
+                        </span>
+                        <span class="home-live-times__time">
+                            {% for service in service_times %}
+                                {{ service.display_time_range or service.display_time }}{% if not loop.last %} · {% endif %}
+                            {% endfor %}
+                        </span>
+                    </div>
+
+                    {% endif %}
+
+
+                    {% set wednesday_programmes = programmes | selectattr("day", "equalto", "Wednesday") | list %}
+
+                    {% if wednesday_programmes %}
+
+                    <div class="home-live-times__row">
+                        <span class="home-live-times__day">
+                            Wednesday
+                        </span>
+                        <span class="home-live-times__time">
+                            {% for programme in wednesday_programmes %}
+                                {{ programme.display_time }}{% if not loop.last %} · {% endif %}
+                            {% endfor %}
+                        </span>
+                    </div>
+
+                    {% endif %}
+
+                </div>
+
 
                 <p class="home-media-card__text">
                     {{ home.livestream.description }}

@@ -3,7 +3,7 @@
     data-site-header
 >
 
-    <div class="site-header__inner nav-shell header-inner">
+    <div class="site-header__inner nav-shell header-inner nav-pill">
 
         <a
             class="site-brand"
@@ -74,20 +74,6 @@
 
         <div class="site-header__actions">
 
-            {% if livestream.published and livestream.youtube_live_url %}
-
-                <a
-                    class="button button--primary site-header__live"
-                    href="{{ livestream.youtube_live_url }}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                >
-                    {{ livestream.button_label or "Watch Live" }} ↗
-                </a>
-
-            {% endif %}
-
-
             <div
                 class="theme-switch"
                 role="group"
@@ -95,15 +81,10 @@
                 data-theme-switcher
             >
 
-                <span
-                    class="theme-switch-thumb"
-                    aria-hidden="true"
-                    data-theme-thumb
-                ></span>
-
                 <button
                     class="theme-switch__option"
                     type="button"
+                    data-theme-choice="light"
                     data-theme-option="light"
                     aria-label="Light theme"
                     aria-pressed="false"
@@ -135,6 +116,7 @@
                 <button
                     class="theme-switch__option is-active"
                     type="button"
+                    data-theme-choice="system"
                     data-theme-option="system"
                     aria-label="System theme"
                     aria-pressed="true"
@@ -160,6 +142,7 @@
                 <button
                     class="theme-switch__option"
                     type="button"
+                    data-theme-choice="dark"
                     data-theme-option="dark"
                     aria-label="Dark theme"
                     aria-pressed="false"
@@ -181,6 +164,20 @@
                 </button>
 
             </div>
+
+
+            {% if livestream.published and livestream.youtube_live_url %}
+
+                <a
+                    class="button button--primary site-header__live"
+                    href="{{ livestream.youtube_live_url }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    {{ livestream.button_label or "Watch Live" }} ↗
+                </a>
+
+            {% endif %}
 
 
             <button
