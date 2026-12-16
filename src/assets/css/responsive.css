@@ -1351,3 +1351,28 @@
     }
 
 }
+
+
+/* =========================================================
+   PROTOTYPE 4 - HOME HERO SPLIT
+   ========================================================= */
+
+@media (min-width: 1024px) {
+
+    .home-hero__inner {
+        grid-template-columns:
+            minmax(0, 1.1fr)
+            minmax(320px, 0.9fr);
+
+        gap: var(--space-8);
+    }
+
+    .home-hero__content {
+        padding-block: var(--space-9);
+    }
+
+    .home-hero-card {
+        padding: var(--space-7);
+    }
+
+}

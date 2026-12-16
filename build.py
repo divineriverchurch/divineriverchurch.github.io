@@ -376,6 +376,21 @@ def format_sermon_display_date(
         f"{parsed.year}"
     )
 
+
+def format_time_12h(value: str) -> str | None:
+    """Convert a canonical HH:MM time into a compact 12-hour label."""
+    try:
+        hour, minute = (int(part) for part in value.split(":", 1))
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+    if not (0 <= hour <= 23 and 0 <= minute <= 59):
+        return None
+
+    suffix = "am" if hour < 12 else "pm"
+    display_hour = hour % 12 or 12
+    return f"{display_hour}:{minute:02d} {suffix}"
+
 # ============================================================
 # SITE.JSON VALIDATION
 # ============================================================
@@ -2316,7 +2331,7 @@ def prepare_context(
 
     service_times = published_only(
         [
-            item
+            dict(item)
             for item in site_data.get(
                 "service_times",
                 [],
@@ -2331,6 +2346,12 @@ def prepare_context(
             9999,
         )
     )
+
+    for service in service_times:
+        start_label = format_time_12h(service.get("start_time", ""))
+        end_label = format_time_12h(service.get("end_time", ""))
+        if start_label and end_label:
+            service["display_time_range"] = f"{start_label} \u2013 {end_label}"
 
     # --------------------------------------------------------
     # Social links

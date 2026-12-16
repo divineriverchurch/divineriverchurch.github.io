@@ -76,54 +76,71 @@
             {% endif %}
 
 
-            {% if social_links or location.directions_url %}
+            <section class="site-footer__section site-footer__section--connect">
 
-                <section class="site-footer__section">
+                <h2 class="site-footer__heading">
+                    Connect
+                </h2>
 
-                    <h2 class="site-footer__heading">
-                        Connect
-                    </h2>
+                <ul class="site-footer__links site-footer__connect-links">
 
-                    <ul class="site-footer__links">
+                    <li>
 
-                        {% for social in social_links %}
+                        <a href="/contact/">
+                            Contact
+                        </a>
 
-                            <li>
-
-                                <a
-                                    href="{{ social.url }}"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                >
-                                    {{ social.label }}
-                                </a>
-
-                            </li>
-
-                        {% endfor %}
+                    </li>
 
 
-                        {% if location.directions_url %}
+                    {% if location.directions_url %}
 
-                            <li>
+                        <li>
 
-                                <a
-                                    href="{{ location.directions_url }}"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                >
-                                    Get Directions
-                                </a>
+                            <a
+                                href="{{ location.directions_url }}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                            >
+                                Get Directions
+                            </a>
 
-                            </li>
+                        </li>
 
-                        {% endif %}
+                    {% endif %}
 
-                    </ul>
+                </ul>
 
-                </section>
 
-            {% endif %}
+                {% if social_links %}
+
+                <ul class="site-footer__social-links">
+
+                    {% for social in social_links %}
+
+                        {% set social_name = social.name or social.label or social.platform %}
+
+                        <li>
+
+                            <a
+                                class="site-footer__social-link"
+                                href="{{ social.url }}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label="{{ site.name }} on {{ social_name }}"
+                            >
+                                {{ social_name }}
+                            </a>
+
+                        </li>
+
+                    {% endfor %}
+
+                </ul>
+
+                {% endif %}
+
+            </section>
 
 
         </div>

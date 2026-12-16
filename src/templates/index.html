@@ -48,11 +48,81 @@
                     {{ home.hero.primary_action.label }}
                 </a>
 
+                <a
+                    class="button button--secondary home-hero__secondary"
+                    href="{{ home.sermons.action.url if home.sermons.published and home.sermons.action else '/sermons/' }}"
+                >
+                    Sermons
+                </a>
+
             </div>
 
             {% endif %}
 
         </div>
+
+
+        <aside
+            class="home-hero-card"
+            aria-labelledby="home-hero-card-title"
+        >
+
+            <p class="home-hero-card__eyebrow">
+                Plan Your Visit
+            </p>
+
+            <h2
+                id="home-hero-card-title"
+                class="home-hero-card__title"
+            >
+                Worship With Us
+            </h2>
+
+
+            {% if service_times %}
+
+            <ul class="home-hero-card__services">
+
+                {% for service in service_times %}
+
+                <li class="home-hero-card__service">
+
+                    <span class="home-hero-card__service-name">
+                        {{ service.name }}
+                    </span>
+
+                    <span class="home-hero-card__service-time">
+                        {{ service.display_time_range or service.display_time }}
+                    </span>
+
+                </li>
+
+                {% endfor %}
+
+            </ul>
+
+            {% endif %}
+
+
+            <p class="home-hero-card__location">
+                Nabweru, Wakiso District
+            </p>
+
+
+            {% if location.directions_url %}
+
+            <a
+                class="button button--secondary home-hero-card__action"
+                href="{{ location.directions_url }}"
+                target="_blank"
+                rel="noopener noreferrer"
+            >
+                Get Directions
+            </a>
+
+            {% endif %}
+
+        </aside>
 
     </div>
 
@@ -196,6 +266,50 @@
 
             {% endfor %}
 
+
+            <article class="home-service-card home-service-card--programmes">
+
+                <h3 class="home-service-card__name">
+                    Mid-Week &amp; Overnight Prayers
+                </h3>
+
+                <ul class="home-service-card__programmes">
+
+                    {% for programme in programmes %}
+
+                    {% if programme.id in ["mid-week-services", "wednesday-overnight-prayers", "last-friday-overnight-prayers"] %}
+
+                    <li>
+
+                        <span class="home-service-card__programme-name">
+                            {{ programme.name }}
+                        </span>
+
+                        {% if programme.display_time %}
+
+                        <span class="home-service-card__programme-time">
+                            {{ programme.display_time }}
+                        </span>
+
+                        {% endif %}
+
+                    </li>
+
+                    {% endif %}
+
+                    {% endfor %}
+
+                </ul>
+
+                <a
+                    class="home-service-card__link"
+                    href="/programmes/"
+                >
+                    View Programmes
+                </a>
+
+            </article>
+
         </div>
 
 
@@ -250,6 +364,55 @@
                 {% if sermons %}
 
                     {% set latest_sermon = sermons[0] %}
+
+                    {% if latest_sermon.thumbnail %}
+
+                    <a
+                        class="home-sermon-preview"
+                        href="{{ latest_sermon.youtube_url or home.sermons.action.url if home.sermons.action else '/sermons/' }}"
+                        aria-label="Latest Sermon: {{ latest_sermon.title }}"
+                    >
+
+                        <img
+                            class="home-sermon-preview__image"
+                            src="/{{ latest_sermon.thumbnail }}"
+                            alt="{{ latest_sermon.title }}"
+                            loading="lazy"
+                            decoding="async"
+                        >
+
+                        <span class="home-sermon-preview__badge">
+                            Latest Sermon
+                        </span>
+
+                        <span
+                            class="home-sermon-preview__play"
+                            aria-hidden="true"
+                        >
+                            <span class="home-sermon-preview__play-icon"></span>
+                        </span>
+
+                    </a>
+
+                    {% else %}
+
+                    <div class="home-sermon-preview home-sermon-preview--fallback">
+
+                        <span class="home-sermon-preview__badge">
+                            Latest Sermon
+                        </span>
+
+                        <span
+                            class="home-sermon-preview__play"
+                            aria-hidden="true"
+                        >
+                            <span class="home-sermon-preview__play-icon"></span>
+                        </span>
+
+                    </div>
+
+                    {% endif %}
+
 
                     <div class="home-media-card__content">
 

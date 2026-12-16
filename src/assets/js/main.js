@@ -1647,4 +1647,226 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
 
+    // ========================================================
+    // HOME UI POLISH - PROGRESS, BACK TO TOP, SCROLL REVEAL
+    // ========================================================
+
+    const reducedMotionPreference = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+    );
+
+    const progressBar = document.querySelector(
+        "[data-reading-progress]"
+    );
+
+    if (progressBar) {
+
+        let progressTicking = false;
+
+        const updateReadingProgress = () => {
+
+            const scrollableHeight =
+                document.documentElement.scrollHeight
+                - window.innerHeight;
+
+            const ratio = scrollableHeight > 0
+                ? Math.min(
+                    1,
+                    Math.max(
+                        0,
+                        window.scrollY / scrollableHeight
+                    )
+                )
+                : 0;
+
+            progressBar.style.transform =
+                `scaleX(${ratio})`;
+
+            progressTicking = false;
+
+        };
+
+        const requestProgressUpdate = () => {
+
+            if (!progressTicking) {
+
+                progressTicking = true;
+
+                window.requestAnimationFrame(
+                    updateReadingProgress
+                );
+
+            }
+
+        };
+
+        updateReadingProgress();
+
+        window.addEventListener(
+            "scroll",
+            requestProgressUpdate,
+            {
+                passive: true
+            }
+        );
+
+        window.addEventListener(
+            "resize",
+            requestProgressUpdate
+        );
+
+    }
+
+
+    const backToTop = document.querySelector(
+        "[data-back-to-top]"
+    );
+
+    if (backToTop) {
+
+        const hero = document.querySelector(
+            ".home-hero"
+        );
+
+        let backToTopTicking = false;
+
+        const updateBackToTop = () => {
+
+            const heroThreshold = hero
+                ? hero.offsetTop + hero.offsetHeight * 0.6
+                : 480;
+
+            const threshold = Math.max(
+                200,
+                heroThreshold
+            );
+
+            backToTop.hidden =
+                window.scrollY <= threshold;
+
+            backToTopTicking = false;
+
+        };
+
+        const requestBackToTopUpdate = () => {
+
+            if (!backToTopTicking) {
+
+                backToTopTicking = true;
+
+                window.requestAnimationFrame(
+                    updateBackToTop
+                );
+
+            }
+
+        };
+
+        updateBackToTop();
+
+        window.addEventListener(
+            "scroll",
+            requestBackToTopUpdate,
+            {
+                passive: true
+            }
+        );
+
+        window.addEventListener(
+            "resize",
+            requestBackToTopUpdate
+        );
+
+        backToTop.addEventListener(
+            "click",
+            (event) => {
+
+                event.preventDefault();
+
+                window.scrollTo({
+                    top: 0,
+                    behavior: reducedMotionPreference.matches
+                        ? "auto"
+                        : "smooth"
+                });
+
+            }
+        );
+
+    }
+
+
+    if (
+        !reducedMotionPreference.matches
+        && "IntersectionObserver" in window
+    ) {
+
+        const revealTargets = Array.from(
+            document.querySelectorAll(
+                "main > section:not(.home-hero)"
+            )
+        );
+
+        if (revealTargets.length) {
+
+            const revealObserver = new IntersectionObserver(
+                (entries, observer) => {
+
+                    entries.forEach((entry) => {
+
+                        if (entry.isIntersecting) {
+
+                            entry.target.classList.add(
+                                "is-visible"
+                            );
+
+                            observer.unobserve(
+                                entry.target
+                            );
+
+                        }
+
+                    });
+
+                },
+                {
+                    threshold: 0.12,
+                    rootMargin: "0px 0px -40px 0px"
+                }
+            );
+
+            revealTargets.forEach((target) => {
+
+                target.classList.add("reveal");
+
+                revealObserver.observe(target);
+
+            });
+
+            reducedMotionPreference.addEventListener(
+                "change",
+                (event) => {
+
+                    if (event.matches) {
+
+                        revealObserver.disconnect();
+
+                        revealTargets.forEach((target) => {
+
+                            target.classList.add(
+                                "is-visible"
+                            );
+
+                        });
+
+                    }
+
+                }
+            );
+
+        }
+
+    }
+
+
 }); // End DOMContentLoaded
