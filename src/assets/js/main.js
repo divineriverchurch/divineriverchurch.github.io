@@ -15,6 +15,10 @@ document.addEventListener("DOMContentLoaded", () => {
         "[data-navigation]"
     );
 
+    const siteHeader = document.querySelector(
+        "[data-site-header]"
+    );
+
 
     function setNavigationState(open) {
 
@@ -23,6 +27,10 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         navigation.dataset.open = String(open);
+
+        if (siteHeader) {
+            siteHeader.dataset.navOpen = String(open);
+        }
 
         navToggle.setAttribute(
             "aria-expanded",
@@ -125,80 +133,103 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
     // ========================================================
-    // THEME
+    // THEME - SYSTEM / LIGHT / DARK
     // ========================================================
 
-    const themeToggle = document.querySelector(
-        "[data-theme-toggle]"
+    const themeOptions = Array.from(
+        document.querySelectorAll(
+            "[data-theme-option]"
+        )
     );
 
-    const themeIcon = document.querySelector(
-        "[data-theme-icon]"
+    const systemThemeQuery = window.matchMedia(
+        "(prefers-color-scheme: dark)"
     );
 
+    const validThemeModes = [
+        "system",
+        "light",
+        "dark"
+    ];
 
-    function getTheme() {
+    let themeMode = readStoredThemeMode();
 
-        return (
-            document.documentElement.dataset.theme === "dark"
+
+    function readStoredThemeMode() {
+
+        try {
+
+            const storedMode =
+                localStorage.getItem("drc-theme");
+
+            if (validThemeModes.includes(storedMode)) {
+                return storedMode;
+            }
+
+        } catch (error) {
+
+            // Fall back to system mode.
+
+        }
+
+        return "system";
+
+    }
+
+
+    function resolveThemeMode(mode) {
+
+        if (mode === "system") {
+            return systemThemeQuery.matches
                 ? "dark"
-                : "light"
-        );
+                : "light";
+        }
+
+        return mode;
 
     }
 
 
-    function updateThemeControl() {
+    function updateThemeSwitcher() {
 
-        if (!themeToggle) {
-            return;
-        }
+        themeOptions.forEach((option) => {
 
-        const theme = getTheme();
+            const isActive =
+                option.dataset.themeOption === themeMode;
 
-        const nextTheme =
-            theme === "dark"
-                ? "light"
-                : "dark";
+            option.setAttribute(
+                "aria-pressed",
+                String(isActive)
+            );
 
+            option.classList.toggle(
+                "is-active",
+                isActive
+            );
 
-        themeToggle.setAttribute(
-            "aria-label",
-            `Switch to ${nextTheme} mode`
-        );
-
-        themeToggle.setAttribute(
-            "title",
-            `Switch to ${nextTheme} mode`
-        );
-
-
-        if (themeIcon) {
-
-            themeIcon.textContent =
-                theme === "dark"
-                    ? "☀"
-                    : "☾";
-
-        }
+        });
 
     }
 
 
-    function setTheme(
-        theme,
+    function applyThemeMode(
+        mode,
         persist = true
     ) {
 
-        if (
-            theme !== "light" &&
-            theme !== "dark"
-        ) {
+        if (!validThemeModes.includes(mode)) {
             return;
         }
 
+        themeMode = mode;
+
+        const resolvedTheme = resolveThemeMode(mode);
+
         document.documentElement.dataset.theme =
-            theme;
+            resolvedTheme;
+
+        document.documentElement.dataset.themeMode =
+            mode;
 
 
         if (persist) {
@@ -207,7 +238,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 localStorage.setItem(
                     "drc-theme",
-                    theme
+                    mode
                 );
 
             } catch (error) {
@@ -218,68 +249,38 @@ document.addEventListener("DOMContentLoaded", () => {
 
         }
 
-
-        updateThemeControl();
+        updateThemeSwitcher();
 
     }
 
 
-    if (themeToggle) {
-
-        updateThemeControl();
+    applyThemeMode(themeMode, false);
 
 
-        themeToggle.addEventListener(
+    themeOptions.forEach((option) => {
+
+        option.addEventListener(
             "click",
             () => {
 
-                const currentTheme =
-                    getTheme();
-
-                setTheme(
-                    currentTheme === "dark"
-                        ? "light"
-                        : "dark"
+                applyThemeMode(
+                    option.dataset.themeOption
                 );
 
             }
         );
 
-    }
+    });
 
 
-    const systemTheme = window.matchMedia(
-        "(prefers-color-scheme: dark)"
-    );
-
-
-    systemTheme.addEventListener(
+    systemThemeQuery.addEventListener(
         "change",
-        (event) => {
+        () => {
 
-            let storedTheme = null;
+            if (themeMode === "system") {
 
-
-            try {
-
-                storedTheme =
-                    localStorage.getItem(
-                        "drc-theme"
-                    );
-
-            } catch (error) {
-
-                storedTheme = null;
-
-            }
-
-
-            if (!storedTheme) {
-
-                setTheme(
-                    event.matches
-                        ? "dark"
-                        : "light",
+                applyThemeMode(
+                    "system",
                     false
                 );
 
@@ -1865,6 +1866,60 @@ document.addEventListener("DOMContentLoaded", () => {
             );
 
         }
+
+    }
+
+
+    // ========================================================
+    // FLOATING NAVBAR - SCROLL STATE
+    // ========================================================
+
+    const floatingHeader = document.querySelector(
+        "[data-site-header]"
+    );
+
+    if (floatingHeader) {
+
+        let headerTicking = false;
+
+        const updateHeaderScrollState = () => {
+
+            floatingHeader.dataset.scrolled = String(
+                window.scrollY > 8
+            );
+
+            headerTicking = false;
+
+        };
+
+        const requestHeaderUpdate = () => {
+
+            if (!headerTicking) {
+
+                headerTicking = true;
+
+                window.requestAnimationFrame(
+                    updateHeaderScrollState
+                );
+
+            }
+
+        };
+
+        updateHeaderScrollState();
+
+        window.addEventListener(
+            "scroll",
+            requestHeaderUpdate,
+            {
+                passive: true
+            }
+        );
+
+        window.addEventListener(
+            "resize",
+            requestHeaderUpdate
+        );
 
     }
 

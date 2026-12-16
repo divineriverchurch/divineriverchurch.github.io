@@ -26,26 +26,31 @@
     <script>
         (function () {
             try {
-                const storedTheme = localStorage.getItem("drc-theme");
+                const storedMode = localStorage.getItem("drc-theme");
 
-                let theme;
+                let mode = "system";
 
                 if (
-                    storedTheme === "light" ||
-                    storedTheme === "dark"
+                    storedMode === "system" ||
+                    storedMode === "light" ||
+                    storedMode === "dark"
                 ) {
-                    theme = storedTheme;
-                } else {
-                    theme = window.matchMedia(
-                        "(prefers-color-scheme: dark)"
-                    ).matches
-                        ? "dark"
-                        : "light";
+                    mode = storedMode;
                 }
 
-                document.documentElement.dataset.theme = theme;
+                const systemDark = window.matchMedia(
+                    "(prefers-color-scheme: dark)"
+                ).matches;
+
+                const resolvedTheme = mode === "system"
+                    ? (systemDark ? "dark" : "light")
+                    : mode;
+
+                document.documentElement.dataset.theme = resolvedTheme;
+                document.documentElement.dataset.themeMode = mode;
             } catch (error) {
                 document.documentElement.dataset.theme = "light";
+                document.documentElement.dataset.themeMode = "system";
             }
         })();
     </script>

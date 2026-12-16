@@ -75,27 +75,44 @@
             {% endif %}
 
 
-            <button
-                class="icon-button theme-toggle"
-                type="button"
-                data-theme-toggle
-                aria-label="Switch colour theme"
-                title="Switch colour theme"
+            <div
+                class="theme-switcher"
+                role="group"
+                aria-label="Colour theme"
+                data-theme-switcher
             >
 
-                <span
-                    class="theme-toggle__icon"
-                    data-theme-icon
-                    aria-hidden="true"
+                <button
+                    class="theme-switcher__option is-active"
+                    type="button"
+                    data-theme-option="system"
+                    aria-pressed="true"
+                    title="Follow system appearance"
                 >
-                    ◐
-                </span>
+                    System
+                </button>
 
-                <span class="visually-hidden">
-                    Switch colour theme
-                </span>
+                <button
+                    class="theme-switcher__option"
+                    type="button"
+                    data-theme-option="light"
+                    aria-pressed="false"
+                    title="Light theme"
+                >
+                    Light
+                </button>
 
-            </button>
+                <button
+                    class="theme-switcher__option"
+                    type="button"
+                    data-theme-option="dark"
+                    aria-pressed="false"
+                    title="Dark theme"
+                >
+                    Dark
+                </button>
+
+            </div>
 
 
             <button
