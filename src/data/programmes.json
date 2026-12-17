@@ -51,6 +51,48 @@
       "contact": null,
       "published": true,
       "sort_order": 4
+    },
+    {
+      "id": "wednesday-overnight-prayers",
+      "name": "Wednesday Overnight Prayers",
+      "description": null,
+      "day": "Wednesday",
+      "start_time": "20:00",
+      "end_time": "04:00",
+      "display_time": "8 pm to 4 am (Thursday)",
+      "venue": "At Church",
+      "contact": null,
+      "published": true,
+      "sort_order": 5,
+      "recurrence": {
+        "type": "weekly",
+        "weekday": "Wednesday",
+        "start_time": "20:00",
+        "end_time": "04:00",
+        "timezone": "Africa/Kampala"
+      },
+      "exceptions": []
+    },
+    {
+      "id": "last-friday-overnight-prayers",
+      "name": "Last Friday Overnight Prayers",
+      "description": null,
+      "day": "Friday",
+      "start_time": "20:00",
+      "end_time": "04:00",
+      "display_time": "8 pm to 4 am (Saturday)",
+      "venue": "At Church",
+      "contact": null,
+      "published": true,
+      "sort_order": 6,
+      "recurrence": {
+        "type": "monthly_last_weekday",
+        "weekday": "Friday",
+        "start_time": "20:00",
+        "end_time": "04:00",
+        "timezone": "Africa/Kampala"
+      },
+      "exceptions": []
     }
   ]
 }

@@ -128,6 +128,53 @@
 
 
 /* =========================================================
+   Events Carousel and Recordings
+   ========================================================= */
+
+.events-carousel,
+.events-carousel__track,
+.events-carousel__hint,
+.event-card__media-status,
+.event-card__videos,
+.event-card__video-list,
+.event-card__video-link {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+
+
+.events-carousel__track {
+    contain: inline-size;
+}
+
+
+.event-card.event-card--previous {
+    flex: 0 0 min(88vw, 420px);
+
+    max-width: 420px;
+}
+
+
+.event-card__video-thumbnail {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+
+    object-fit: cover;
+}
+
+
+.events-carousel__button {
+    max-width: 100%;
+
+    white-space: normal;
+
+    text-align: center;
+}
+
+
+/* =========================================================
    Home Page - Featured Event
    ========================================================= */
 
@@ -760,6 +807,42 @@
         max-height: none;
     }
 
+
+    .events-section__header--carousel {
+        align-items: flex-start;
+
+        flex-direction: column;
+    }
+
+
+    .events-carousel__controls {
+        width: 100%;
+    }
+
+
+    .events-carousel__button {
+        flex: 1 1 0;
+
+        padding-inline: var(--space-3);
+    }
+
+
+    .event-card.event-card--previous {
+        flex-basis: calc(100vw - var(--space-6));
+    }
+
+
+    .events-empty__actions {
+        align-items: stretch;
+
+        flex-direction: column;
+    }
+
+
+    .event-card__video-thumbnail {
+        max-height: 180px;
+    }
+
 }
 
 
@@ -862,6 +945,16 @@
         max-height: none;
     }
 
+
+    .event-card.event-card--previous {
+        flex-basis: min(86vw, 400px);
+    }
+
+
+    .event-card__video-thumbnail {
+        max-height: 200px;
+    }
+
 }
 
 
@@ -887,11 +980,6 @@
                 2,
                 minmax(0, 1fr)
             );
-    }
-
-
-    .site-header__live {
-        display: inline-flex;
     }
 
 
@@ -961,6 +1049,18 @@
     }
 
 
+    .event-card.event-card--previous {
+        flex-basis: min(62vw, 420px);
+    }
+
+
+    .events-section__header--carousel {
+        align-items: center;
+
+        flex-direction: row;
+    }
+
+
     .event-card__summary-content {
         padding: var(--space-5);
     }
@@ -1002,12 +1102,6 @@
    ========================================================= */
 
 @media (min-width: 768px) {
-
-    .section {
-        padding-block:
-            var(--space-8);
-    }
-
 
     /* =====================================================
        Home Featured Event
@@ -1094,45 +1188,6 @@
     }
 
 
-    .site-header__inner {
-        grid-template-columns:
-            auto
-            1fr
-            auto;
-    }
-
-
-    .site-nav {
-        display: block;
-
-        grid-column: auto;
-
-        padding-bottom: 0;
-    }
-
-
-    .site-nav__list {
-        display: flex;
-
-        align-items: center;
-        justify-content: center;
-
-        gap: var(--space-1);
-    }
-
-
-    .site-nav__link {
-        padding:
-            var(--space-2)
-            var(--space-3);
-    }
-
-
-    .nav-toggle {
-        display: none;
-    }
-
-
     .site-footer__grid {
         grid-template-columns:
             1.4fr
@@ -1210,12 +1265,6 @@
 
 @media (min-width: 1280px) {
 
-    .section {
-        padding-block:
-            var(--space-9);
-    }
-
-
     /* =====================================================
        Give Page
        ===================================================== */
@@ -1243,6 +1292,23 @@
 
     .events-grid {
         max-width: 760px;
+    }
+
+}
+
+
+/* =========================================================
+   PROTOTYPE 4 - HOME HERO SPLIT
+   ========================================================= */
+
+@media (min-width: 1024px) {
+
+    .home-hero__inner {
+        grid-template-columns:
+            minmax(0, 1.1fr)
+            minmax(320px, 0.9fr);
+
+        gap: var(--space-8);
     }
 
 }
