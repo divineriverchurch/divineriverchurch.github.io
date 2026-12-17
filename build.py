@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -113,6 +114,54 @@ def warn(message: str) -> None:
 
 def fail(message: str) -> None:
     raise BuildValidationError(message)
+
+
+# ============================================================
+# ASSET CACHE BUSTING
+# ============================================================
+
+def _normalise_asset_relative_path(relative_path: str | Path) -> str:
+    value = str(relative_path).strip().replace("\\", "/")
+
+    if value.startswith("/"):
+        value = value.lstrip("/")
+
+    if value.startswith("assets/"):
+        value = value[len("assets/"):]
+
+    if not value:
+        fail("Asset path must not be empty.")
+
+    candidate = (ASSETS_DIR / value).resolve()
+    assets_root = ASSETS_DIR.resolve()
+
+    try:
+        relative = candidate.relative_to(assets_root)
+    except ValueError:
+        fail(f"Asset path escapes assets directory: {relative_path}")
+
+    if not candidate.is_file():
+        fail(f"Asset file not found: {candidate}")
+
+    return relative.as_posix()
+
+
+def asset_hash(relative_path: str | Path) -> str:
+    relative = _normalise_asset_relative_path(relative_path)
+    path = ASSETS_DIR / relative
+
+    digest = hashlib.sha256()
+
+    with path.open("rb") as asset_file:
+        for chunk in iter(lambda: asset_file.read(65536), b""):
+            digest.update(chunk)
+
+    return digest.hexdigest()[:8]
+
+
+def asset_url(relative_path: str | Path) -> str:
+    relative = _normalise_asset_relative_path(relative_path)
+    return f"/assets/{relative}?v={asset_hash(relative)}"
 
 
 # ============================================================
@@ -2675,7 +2724,7 @@ def prepare_context(
 
 def create_environment() -> Environment:
 
-    return Environment(
+    environment = Environment(
         loader=FileSystemLoader(
             [
                 str(TEMPLATES_DIR),
@@ -2693,6 +2742,10 @@ def create_environment() -> Environment:
         lstrip_blocks=True,
     )
 
+    environment.globals["asset_url"] = asset_url
+
+    return environment
+
 
 # ============================================================
 # OUTPUT HELPERS
@@ -2701,9 +2754,14 @@ def create_environment() -> Environment:
 def clean_dist() -> None:
 
     if DIST_DIR.exists():
-        shutil.rmtree(
-            DIST_DIR
-        )
+        for child in DIST_DIR.iterdir():
+            if child.name == ".gitkeep":
+                continue
+
+            if child.is_dir():
+                shutil.rmtree(child)
+            else:
+                child.unlink()
 
     DIST_DIR.mkdir(
         parents=True,
