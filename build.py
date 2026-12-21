@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -9,6 +10,28 @@ from pathlib import Path
 from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
+
+from scripts.event_lifecycle import (
+    _resolve_build_now,
+    compute_event_collections,
+    compute_event_status,
+    enrich_event_for_display,
+)
+from scripts.event_sessions import SessionError, validate_event_sessions
+from scripts.event_videos import (
+    EventVideoError,
+    published_videos_by_event,
+    validate_event_videos,
+)
+from scripts.programmes_recurrence import (
+    WEEKDAYS,
+    RecurrenceError,
+    describe_recurrence,
+    detect_schedule_overlaps,
+    next_occurrences,
+    occurrence_to_template_dict,
+    validate_programme_recurrence,
+)
 
 
 # ============================================================
@@ -94,6 +117,54 @@ def fail(message: str) -> None:
 
 
 # ============================================================
+# ASSET CACHE BUSTING
+# ============================================================
+
+def _normalise_asset_relative_path(relative_path: str | Path) -> str:
+    value = str(relative_path).strip().replace("\\", "/")
+
+    if value.startswith("/"):
+        value = value.lstrip("/")
+
+    if value.startswith("assets/"):
+        value = value[len("assets/"):]
+
+    if not value:
+        fail("Asset path must not be empty.")
+
+    candidate = (ASSETS_DIR / value).resolve()
+    assets_root = ASSETS_DIR.resolve()
+
+    try:
+        relative = candidate.relative_to(assets_root)
+    except ValueError:
+        fail(f"Asset path escapes assets directory: {relative_path}")
+
+    if not candidate.is_file():
+        fail(f"Asset file not found: {candidate}")
+
+    return relative.as_posix()
+
+
+def asset_hash(relative_path: str | Path) -> str:
+    relative = _normalise_asset_relative_path(relative_path)
+    path = ASSETS_DIR / relative
+
+    digest = hashlib.sha256()
+
+    with path.open("rb") as asset_file:
+        for chunk in iter(lambda: asset_file.read(65536), b""):
+            digest.update(chunk)
+
+    return digest.hexdigest()[:8]
+
+
+def asset_url(relative_path: str | Path) -> str:
+    relative = _normalise_asset_relative_path(relative_path)
+    return f"/assets/{relative}?v={asset_hash(relative)}"
+
+
+# ============================================================
 # JSON LOADING
 # ============================================================
 
@@ -123,6 +194,25 @@ def load_json(filename: str) -> dict[str, Any]:
 
     return data
 
+# ============================================================
+# EVENT POLICY LOADING (WP2)
+# ============================================================
+
+EVENT_POLICY_PATH = DATA_DIR / "event_policy.json"
+
+
+def load_event_policy() -> dict[str, Any]:
+    """Load event policy configuration."""
+    if not EVENT_POLICY_PATH.exists():
+        return {
+            "default_publish_lead_months": 2,
+            "archive_look_back_months": None,
+            "timezone": "Africa/Kampala",
+        }
+    with open(EVENT_POLICY_PATH, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
 
 def load_all_data() -> dict[str, dict[str, Any]]:
     return {
@@ -134,6 +224,7 @@ def load_all_data() -> dict[str, dict[str, Any]]:
         "programmes": load_json("programmes.json"),
         "sermons": load_json("sermons.json"),
         "events": load_json("events.json"),
+        "event_videos": load_json("event_videos.json"),
         "testimonials": load_json("testimonials.json"),
     }
 
@@ -333,6 +424,21 @@ def format_sermon_display_date(
         f"{month_name} "
         f"{parsed.year}"
     )
+
+
+def format_time_12h(value: str) -> str | None:
+    """Convert a canonical HH:MM time into a compact 12-hour label."""
+    try:
+        hour, minute = (int(part) for part in value.split(":", 1))
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+    if not (0 <= hour <= 23 and 0 <= minute <= 59):
+        return None
+
+    suffix = "am" if hour < 12 else "pm"
+    display_hour = hour % 12 or 12
+    return f"{display_hour}:{minute:02d} {suffix}"
 
 # ============================================================
 # SITE.JSON VALIDATION
@@ -1576,6 +1682,13 @@ def validate_programmes(
                 f"display_time or start/end times."
             )
 
+        try:
+            validate_programme_recurrence(programme)
+        except RecurrenceError as exc:
+            fail(
+                f"Programme '{programme_id}' has invalid recurrence: {exc}"
+            )
+
 
 # ============================================================
 # SERMONS.JSON VALIDATION
@@ -1858,6 +1971,26 @@ def validate_events(
                 f"does not exist: {poster}"
             )
 
+        card_image = media.get("card_image")
+
+        if card_image is not None:
+            if (
+                not isinstance(card_image, str)
+                or not card_image.strip()
+            ):
+                fail(
+                    f"Event '{event_id}' media.card_image "
+                    "must be a non-empty string."
+                )
+
+            card_image_path = SRC_DIR / card_image
+
+            if not card_image_path.exists():
+                fail(
+                    f"Event '{event_id}' card image "
+                    f"does not exist: {card_image}"
+                )
+
         gallery = media.get(
             "gallery",
             [],
@@ -2011,6 +2144,13 @@ def validate_events(
                 "sort_order must be an integer."
             )
 
+        try:
+            validate_event_sessions(event)
+        except SessionError as exc:
+            fail(
+                f"Event '{event_id}' has invalid sessions: {exc}"
+            )
+
 
 # ============================================================
 # TESTIMONIALS.JSON VALIDATION
@@ -2106,6 +2246,22 @@ def validate_all_data(
         data["events"]
     )
 
+    event_ids = {
+        item.get("id")
+        for item in data["events"].get("events", [])
+        if isinstance(item, dict)
+        and isinstance(item.get("id"), str)
+        and item["id"].strip()
+    }
+
+    try:
+        validate_event_videos(
+            data["event_videos"],
+            event_ids,
+        )
+    except EventVideoError as exc:
+        fail(str(exc))
+
     validate_testimonials(
         data["testimonials"]
     )
@@ -2150,6 +2306,9 @@ def prepare_context(
         "giving",
         {},
     )
+
+    event_policy = load_event_policy()
+    build_now = _resolve_build_now()
 
     # --------------------------------------------------------
     # Leadership
@@ -2221,7 +2380,7 @@ def prepare_context(
 
     service_times = published_only(
         [
-            item
+            dict(item)
             for item in site_data.get(
                 "service_times",
                 [],
@@ -2236,6 +2395,12 @@ def prepare_context(
             9999,
         )
     )
+
+    for service in service_times:
+        start_label = format_time_12h(service.get("start_time", ""))
+        end_label = format_time_12h(service.get("end_time", ""))
+        if start_label and end_label:
+            service["display_time_range"] = f"{start_label} \u2013 {end_label}"
 
     # --------------------------------------------------------
     # Social links
@@ -2287,7 +2452,7 @@ def prepare_context(
 
     programmes = published_only(
         [
-            item
+            dict(item)
             for item in data["programmes"].get(
                 "programmes",
                 [],
@@ -2303,7 +2468,35 @@ def prepare_context(
         )
     )
 
-        # --------------------------------------------------------
+    for programme in programmes:
+        if programme.get("recurrence"):
+            programme_id = programme.get("id", "unknown")
+            try:
+                programme["recurrence_description"] = describe_recurrence(programme)
+                programme["next_occurrences"] = [
+                    occurrence_to_template_dict(occurrence)
+                    for occurrence in next_occurrences(
+                        programme,
+                        build_now,
+                        count=3,
+                    )
+                ]
+            except RecurrenceError as exc:
+                fail(
+                    f"Programme '{programme_id}' recurrence could not be rendered: {exc}"
+                )
+
+    programme_day_order = [
+        day for day in WEEKDAYS
+        if any(programme.get("day") == day for programme in programmes)
+    ]
+    for programme in programmes:
+        day = programme.get("day")
+        if day and day not in programme_day_order:
+            programme_day_order.append(day)
+    programme_overlaps = detect_schedule_overlaps(programmes)
+
+    # --------------------------------------------------------
     # Sermons
     # --------------------------------------------------------
 
@@ -2378,6 +2571,47 @@ def prepare_context(
             or ""
         )
     )
+
+    display_events = []
+    for event in events:
+        event_id = event.get("id", "unknown")
+        try:
+            display_events.append(
+                enrich_event_for_display(event, event_policy, build_now)
+            )
+        except SessionError as exc:
+            fail(
+                f"Event '{event_id}' has invalid sessions: {exc}"
+            )
+    events = display_events
+
+    # --------------------------------------------------------
+    # Event lifecycle collections
+    # --------------------------------------------------------
+
+    event_collections = compute_event_collections(
+        data["events"].get(
+            "events",
+            [],
+        ),
+        event_policy,
+        build_now,
+    )
+
+    videos_by_event = published_videos_by_event(
+        data["event_videos"]
+    )
+
+    for event in (
+        events
+        + event_collections["upcoming"]
+        + event_collections["ongoing"]
+        + event_collections["previous"]
+    ):
+        event["videos"] = videos_by_event.get(
+            event.get("id"),
+            [],
+        )
 
     # --------------------------------------------------------
     # Testimonials
@@ -2460,12 +2694,27 @@ def prepare_context(
         # Content collections
         "ministries": ministries,
         "programmes": programmes,
+        "programme_day_order": programme_day_order,
+        "programme_overlaps": programme_overlaps,
         "sermons": sermons,
         "events": events,
+        "upcoming_events": event_collections["upcoming"],
+        "ongoing_events": event_collections["ongoing"],
+        "previous_events": event_collections["previous"],
+        "event_policy": event_policy,
+        "build_now": build_now.isoformat(),
         "testimonials": testimonials,
 
         # Navigation
         "navigation": navigation,
+
+        # Deployment metadata
+        "base_url": resolve_base_url(
+            site_data.get(
+                "site",
+                {},
+            )
+        ),
     }
 
 
@@ -2475,7 +2724,7 @@ def prepare_context(
 
 def create_environment() -> Environment:
 
-    return Environment(
+    environment = Environment(
         loader=FileSystemLoader(
             [
                 str(TEMPLATES_DIR),
@@ -2493,6 +2742,10 @@ def create_environment() -> Environment:
         lstrip_blocks=True,
     )
 
+    environment.globals["asset_url"] = asset_url
+
+    return environment
+
 
 # ============================================================
 # OUTPUT HELPERS
@@ -2501,9 +2754,14 @@ def create_environment() -> Environment:
 def clean_dist() -> None:
 
     if DIST_DIR.exists():
-        shutil.rmtree(
-            DIST_DIR
-        )
+        for child in DIST_DIR.iterdir():
+            if child.name == ".gitkeep":
+                continue
+
+            if child.is_dir():
+                shutil.rmtree(child)
+            else:
+                child.unlink()
 
     DIST_DIR.mkdir(
         parents=True,
@@ -2550,6 +2808,15 @@ def render_pages(
             )
         )
 
+        canonical_url = (
+            f"{shared_context['base_url']}/"
+            if page["slug"] == ""
+            else (
+                f"{shared_context['base_url']}/"
+                f"{page['slug']}/"
+            )
+        )
+
         context = {
             **shared_context,
             "current_page": (
@@ -2557,6 +2824,7 @@ def render_pages(
                 or "home"
             ),
             "page_name": page["name"],
+            "canonical_url": canonical_url,
         }
 
         html = template.render(
@@ -2873,6 +3141,8 @@ def build() -> None:
         data
     )
 
+    base_url = context["base_url"]
+
     print(
         "4. Cleaning dist/..."
     )
@@ -2904,10 +3174,6 @@ def build() -> None:
 
     print(
         "8. Generating supporting files..."
-    )
-
-    base_url = resolve_base_url(
-        context["site"]
     )
 
     generate_404(

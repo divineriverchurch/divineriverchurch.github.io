@@ -48,17 +48,9 @@
 
         {% if programmes %}
 
-        {% set day_order = [
-            "Monday",
-            "Tuesday",
-            "Wednesday",
-            "Friday"
-        ] %}
-
-
         <div class="programmes-week">
 
-            {% for day in day_order %}
+            {% for day in programme_day_order %}
 
                 {% set day_programmes =
                     programmes
@@ -117,6 +109,36 @@
                                     <p class="programme-card__venue">
                                         {{ programme.venue }}
                                     </p>
+
+                                    {% endif %}
+
+
+                                    {% if programme.recurrence_description %}
+
+                                    <p class="programme-card__recurrence">
+                                        {{ programme.recurrence_description }}
+                                    </p>
+
+                                    {% endif %}
+
+
+                                    {% if programme.next_occurrences %}
+
+                                    <div class="programme-card__occurrences">
+
+                                        <p class="programme-card__occurrences-label">
+                                            Next occurrences
+                                        </p>
+
+                                        <ul class="programme-card__occurrences-list">
+                                            {% for occurrence in programme.next_occurrences %}
+                                            <li>
+                                                {{ occurrence.display }}
+                                            </li>
+                                            {% endfor %}
+                                        </ul>
+
+                                    </div>
 
                                     {% endif %}
 

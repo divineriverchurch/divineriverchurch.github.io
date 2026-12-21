@@ -1,0 +1,22 @@
+{
+  "default_publish_lead_months": 2,
+  "archive_look_back_months": null,
+  "decisions": {
+    "DEC-01": "Exact public archive look-back window - pending configuration",
+    "DEC-02": "Official 2027 calendar - not yet supplied",
+    "DEC-03": "Cloudflare Access staff emails, GitHub App permissions, private backup storage - not yet configured",
+    "DEC-04": "*His Touch 2026* date/time discrepancy - do not silently alter",
+    "DEC-05": "Wednesday 8-9 PM overlap between Mid-Week Services and Overnight Prayers - keep both, flag for review",
+    "DEC-06": "Missing optional fields display - omit cleanly by default"
+  },
+  "timezone": "Africa/Kampala",
+  "mandatory_fields": ["date", "end_date", "activity"],
+  "optional_fields": ["title", "summary", "start_time", "end_time", "venue", "venue_short", "poster", "featuring", "sessions", "videos", "admission"],
+  "visibility_states": ["draft", "pending_review", "approved", "rejected"],
+  "admin_states": ["scheduled", "cancelled", "postponed"],
+  "lifecycle": {
+    "publish_from_computation": "2 calendar months before event start, with month-end clamping",
+    "previous_events_look_back": "configurable via DEC-01, defaults to no automatic look-back for test fixtures",
+    "empty_state_message": "No upcoming events have been published"
+  }
+}

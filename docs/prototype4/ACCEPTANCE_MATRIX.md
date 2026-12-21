@@ -1,0 +1,72 @@
+# Prototype 4 Acceptance Matrix
+
+Status: Stage 7 complete on `joels-branch`.
+
+Full suite command:
+
+```bash
+python3 -m pytest -q
+```
+
+Latest result: `48 passed`.
+
+Supporting verification:
+
+```bash
+SITE_BASE_URL=https://divineriverchurch.org python3 build.py
+SITE_BASE_URL=http://localhost:8000 python3 build.py
+node --check src/assets/js/main.js
+git diff --check
+```
+
+## Automated acceptance tests (AT01-AT30)
+
+| ID | Scenario | Test reference | Status |
+| --- | --- | --- | --- |
+| AT01 | All 145 rows from `events_2026.csv` stage cleanly | `tests/test_import_annual_planner.py::test_AT01_full_corpus_stages_cleanly` | Pass |
+| AT02 | Minimal event record with only mandatory fields stages | `tests/test_import_annual_planner.py::test_AT02_minimal_record` | Pass |
+| AT03 | Missing mandatory fields, invalid dates, and reversed date ranges rejected | `tests/test_import_annual_planner.py::test_AT03_invalid_inputs_rejected` | Pass |
+| AT04 | Re-import is idempotent with deterministic stable IDs | `tests/test_import_annual_planner.py::test_AT04_idempotent_reimport` | Pass |
+| AT05 | Collision detection remains available without data loss | `tests/test_import_annual_planner.py::test_AT05_collision_detection` | Pass |
+| AT06 | Approved future event hidden before `publish_from` | `tests/test_event_lifecycle.py::test_AT06_approved_future_hidden_before_publish_from` | Pass |
+| AT07 | Event becomes Upcoming at exact `publish_from` boundary in `Africa/Kampala` | `tests/test_event_lifecycle.py::test_AT07_becomes_upcoming_at_publish_from_boundary` | Pass |
+| AT08 | Draft, cancelled, postponed, and rejected events excluded | `tests/test_event_lifecycle.py::test_AT08_draft_cancelled_postponed_excluded` | Pass |
+| AT09 | Multi-day and single-day sessions maintain progress and ongoing state | `tests/test_programmes_and_sessions.py::test_AT09_multi_day_progress_stays_ongoing_between_sessions`, `test_AT09_single_day_groups_sessions_and_omits_progress_without_schedule`, `test_AT09_session_validation_rejects_bad_schedules` | Pass |
+| AT10 | Completed event leaves Upcoming and moves to Previous | `tests/test_event_lifecycle.py::test_AT10_event_leaves_home_upcoming_moves_to_previous` | Pass |
+| AT11 | Historical look-back respects `DEC-01` configuration | `tests/test_event_lifecycle.py::test_AT11_historical_look_back_respects_dec_01` | Pass |
+| AT12 | Late or missed scheduler recomputes exact state without drift or duplicates | `tests/test_event_lifecycle.py::test_AT12_late_missed_scheduler_recomputes_state` | Pass |
+| AT13 | Weekly overnight recurrence crosses year boundary; exceptions cancel or override | `tests/test_programmes_and_sessions.py::test_AT13_weekly_wednesday_overnight_crosses_year_boundary`, `test_AT13_weekly_exception_cancels_or_overrides_occurrence` | Pass |
+| AT14 | Monthly last-Friday recurrence handles all month lengths | `tests/test_programmes_and_sessions.py::test_AT14_monthly_last_friday_handles_all_month_lengths` | Pass |
+| AT15 | Inactive programmes absent; `DEC-05` Wednesday overlap preserved and flagged | `tests/test_programmes_and_sessions.py::test_AT15_inactive_programmes_absent_and_dec05_overlap_preserved` | Pass |
+| AT16 | Events page renders ongoing, upcoming, and previous collections | `tests/test_events_ui_and_videos.py::test_AT16_renders_ongoing_upcoming_and_previous_collections` | Pass |
+| AT17 | Previous carousel and collapsible cards are keyboard accessible | `tests/test_events_ui_and_videos.py::test_AT17_previous_carousel_and_collapsible_cards_are_accessible` | Pass |
+| AT18 | Event recordings validate and render without playlist claims | `tests/test_events_ui_and_videos.py::test_AT18_published_recordings_validate_and_render_without_playlist_claim`, `test_AT18_recording_validation_rejects_bad_or_duplicate_records` | Pass |
+| AT19 | Missing poster and recordings render cleanly without broken output | `tests/test_events_ui_and_videos.py::test_AT19_missing_poster_and_recordings_have_no_broken_output` | Pass |
+| AT20 | Unauthorised, forged, expired, wrong-audience, and mock-auth requests fail with no side effects | `tests/test_admin_mvp.py::test_AT20_unauthorised_requests_have_no_side_effects`, `test_AT20_forged_csrf_and_origin_are_rejected_before_writes`, `test_AT20_mock_auth_is_impossible_in_production_or_cloudflare_preview` | Pass |
+| AT21 | Role separation and server-derived approval metadata enforced | `tests/test_admin_mvp.py::test_AT21_role_separation_and_server_derived_approval_metadata` | Pass |
+| AT22 | Editor-to-approver draft PR flow, audit trail, independent cleanup approval, and GitHub App adapter work | `tests/test_admin_mvp.py::test_AT22_editor_to_approver_flow_creates_draft_pr_and_audit_trail`, `test_AT22_cleanup_requires_an_independent_administrator`, `test_AT22_github_app_adapter_creates_authenticated_draft_pr` | Pass |
+| AT23 | Corrupted or unreadable backup fails closed without changing active manifest | `tests/test_gallery_media.py::test_at23_corrupted_or_unreadable_backup_fails_without_changing_active_manifest` | Pass |
+| AT24 | Invalid images rejected and active media unchanged | `tests/test_gallery_media.py::test_at24_invalid_images_are_rejected_and_active_media_stays_unchanged` | Pass |
+| AT25 | Approved replacement publishes atomically with verified rollback | `tests/test_gallery_media.py::test_at25_approved_replacement_publishes_atomically_with_verified_rollback` | Pass |
+| AT26 | Cleanup before 90 days rejected even for administrator | `tests/test_gallery_media.py::test_at26_cleanup_before_90_days_is_rejected_even_for_admin` | Pass |
+| AT27 | Cleanup requires 90-day retention and independent second approval | `tests/test_gallery_media.py::test_at27_cleanup_requires_90_days_and_independent_second_approval` | Pass |
+| AT28 | Stale revision and concurrent publish are serialized | `tests/test_gallery_media.py::test_at28_stale_revision_and_concurrent_publish_are_serialized` | Pass |
+| AT29 | Rollback rehearsal restores known-good gallery manifest and static build state after failed update | `tests/test_acceptance_and_regression.py::test_AT29_rollback_rehearsal_restores_known_good_manifest_and_build_state` | Pass |
+| AT30 | Home renders honest empty state when no previous events exist | `tests/test_event_lifecycle.py::test_AT30_home_renders_honest_empty_state_no_past_events` | Pass |
+
+## Regression checks (REG01-REG05)
+
+| ID | Regression check | Test reference | Status |
+| --- | --- | --- | --- |
+| REG01 | Full 8-route build preserves floating glassmorphism navbar, 3-mode `System`/`Light`/`Dark` theme switcher, and mobile navigation markup across generated pages; event collections remain unique and source-year fixtures excluded | `tests/test_acceptance_and_regression.py::test_REG01_full_site_build_preserves_navbar_theme_switcher_and_mobile_navigation`; `tests/test_events_ui_and_videos.py::test_REG01_event_collections_remain_unique_and_source_year_excluded` | Pass |
+| REG02 | Existing YouTube sermon sync pipeline remains functional and 56-record sermon baseline remains valid | `tests/test_acceptance_and_regression.py::test_REG02_youtube_sync_pipeline_and_56_record_sermon_baseline_remain_functional`; `tests/test_events_ui_and_videos.py::test_REG02_prepare_context_preserves_programmes_and_event_context` | Pass |
+| REG03 | `His Touch Worship Experience 2026` poster, 6-image gallery, Featured Guests, and external TikTok link intact | `tests/test_acceptance_and_regression.py::test_REG03_his_touch_poster_gallery_featured_guests_and_external_links_intact`; `tests/test_events_ui_and_videos.py::test_REG03_existing_event_and_programme_constraints_still_hold` | Pass |
+| REG04 | `SITE_BASE_URL` propagates into `dist/sitemap.xml`, `dist/robots.txt`, and canonical links on all 8 pages; 404 has no canonical | `tests/test_acceptance_and_regression.py::test_REG04_deployment_metadata_propagates_site_base_url` | Pass |
+| REG05 | Full `dist/` scan contains no admin secrets, private drafts, staff email allow-lists, staging files, or admin routes | `tests/test_acceptance_and_regression.py::test_REG05_full_dist_scan_has_no_secrets_private_drafts_or_staff_allowlists`; `tests/test_admin_mvp.py::test_REG05_public_build_excludes_admin_secrets_and_private_drafts` | Pass |
+
+## Coverage notes
+
+- `AT29` is intentionally a rehearsal: it snapshots a known-good static build, corrupts it, rebuilds from source, compares output hashes, then publishes a gallery replacement, forces a failed update, and rolls back to the original manifest and bytes.
+- `REG01` checks all eight generated page routes, shared header/nav/theme markup, CSS design tokens, and JavaScript initialization tokens.
+- `REG04` requires canonical URL support in `build.py` and `src/templates/base.html`. The 404 page intentionally emits no canonical link.
+- `REG05` scans binary and text output files by raw bytes, not only UTF-8 text.
