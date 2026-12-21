@@ -16,6 +16,8 @@ CSV_PATH = DATA_DIR / "events_2026.csv"
 STAGING_DIR = DATA_DIR / "staging"
 REPORT_PATH = STAGING_DIR / "import_report.json"
 STAGED_EVENTS_PATH = STAGING_DIR / "events.json"
+PRODUCTION_EVENTS_PATH = DATA_DIR / "events.json"
+FIXTURE_APPROVAL_BYPASS_REFS = {"test", "fixture", "2026"}
 
 
 def sha256_hash(data: str | bytes) -> str:
@@ -66,12 +68,17 @@ REPORT_PATH = STAGING_DIR / "import_report.json"
 STAGED_EVENTS_PATH = STAGING_DIR / "events.json"
 
 
-def import_from_csv(dry_run: bool = True) -> dict[str, Any]:
-    if not CSV_PATH.exists():
-        print(f"ERROR: CSV not found: {CSV_PATH}", file=sys.stderr)
+def import_from_csv(
+    dry_run: bool = True,
+    csv_path: Path | str | None = None,
+) -> dict[str, Any]:
+    source_path = Path(csv_path) if csv_path is not None else CSV_PATH
+
+    if not source_path.exists():
+        print(f"ERROR: CSV not found: {source_path}", file=sys.stderr)
         sys.exit(1)
 
-    with open(CSV_PATH, newline="", encoding="utf-8") as f:
+    with open(source_path, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         rows = list(reader)
 
@@ -132,6 +139,8 @@ def import_from_csv(dry_run: bool = True) -> dict[str, Any]:
             valid.append(record)
 
     result: dict[str, Any] = {
+        "source_path": str(source_path),
+        "source_sha256": sha256_hash(source_path.read_bytes()),
         "total_rows": total_rows,
         "valid": valid,
         "missing_mandatory": missing_mandatory,
@@ -180,57 +189,152 @@ def print_classification_summary(result: dict[str, Any]) -> None:
 
 def write_staged_report(result: dict[str, Any], staging_dir: Path) -> None:
     staging_dir.mkdir(parents=True, exist_ok=True)
-    with open(REPORT_PATH, "w", encoding="utf-8") as f:
+    report_path = staging_dir / "import_report.json"
+    with open(report_path, "w", encoding="utf-8") as f:
         json.dump(result, f, indent=2, ensure_ascii=False)
-    print(f"\nReport written to: {REPORT_PATH}")
+    print(f"\nReport written to: {report_path}")
 
 
 def write_staged_events(result: dict[str, Any], staging_dir: Path) -> None:
     staging_dir.mkdir(parents=True, exist_ok=True)
-    with open(STAGED_EVENTS_PATH, "w", encoding="utf-8") as f:
+    staged_events_path = staging_dir / "events.json"
+    with open(staged_events_path, "w", encoding="utf-8") as f:
         json.dump({"events": result["valid"]}, f, indent=2, ensure_ascii=False)
-    print(f"Staged events written to: {STAGED_EVENTS_PATH}")
+    print(f"Staged events written to: {staged_events_path}")
+
+
+def validate_publish_request(
+    csv_path: Path | str,
+    output_path: Path | str | None,
+    approval_ref: str | None,
+    confirm_approved: bool,
+    result: dict[str, Any],
+) -> list[str]:
+    errors: list[str] = []
+    source_path = Path(csv_path).resolve()
+    is_2026_fixture = source_path == CSV_PATH.resolve()
+
+    ref = (approval_ref or "").strip()
+    if not ref:
+        errors.append(
+            "--approval-ref must be a non-empty owner approval reference."
+        )
+    elif is_2026_fixture and ref.lower() in FIXTURE_APPROVAL_BYPASS_REFS:
+        errors.append(
+            f"--approval-ref '{ref}' is a fixture bypass, not an owner approval."
+        )
+
+    if not confirm_approved:
+        errors.append("--confirm-approved is required after owner approval.")
+
+    if output_path is None:
+        errors.append("--output is required for --publish.")
+    else:
+        destination = Path(output_path).resolve()
+        if is_2026_fixture and destination == PRODUCTION_EVENTS_PATH.resolve():
+            errors.append(
+                "The 2026 planner fixture cannot be published to production "
+                f"{PRODUCTION_EVENTS_PATH}; supply an explicit fixture-test "
+                "output path."
+            )
+        if not destination.parent.exists():
+            errors.append(
+                f"Output directory does not exist: {destination.parent}"
+            )
+
+    collision_count = sum(
+        len(indices)
+        for indices in result.get("collisions", {}).values()
+    )
+    if collision_count:
+        errors.append(
+            f"Unresolved ID collisions ({collision_count} rows); resolve "
+            "before publishing."
+        )
+
+    if result.get("missing_mandatory") or result.get("invalid_dates"):
+        errors.append(
+            "Unverified rows are present (missing mandatory fields or invalid "
+            "dates); resolve before publishing."
+        )
+
+    return errors
 
 
 def main() -> int:
     args = sys.argv[1:]
 
-    dry_run = True
     publish = False
+    dry_run_requested = False
+    input_path: str | None = None
+    output_path: str | None = None
+    approval_ref: str | None = None
+    confirm_approved = False
 
     i = 0
     while i < len(args):
-        if args[i] == "--dry-run":
-            dry_run = True
-        elif args[i] == "--publish":
+        arg = args[i]
+        if arg in ("--input", "--output", "--approval-ref"):
+            if i + 1 >= len(args) or not args[i + 1].strip():
+                print(f"ERROR: {arg} requires a value.", file=sys.stderr)
+                return 2
+            value = args[i + 1]
+            if arg == "--input":
+                input_path = value
+            elif arg == "--output":
+                output_path = value
+            else:
+                approval_ref = value
+            i += 2
+            continue
+        if arg == "--dry-run":
+            dry_run_requested = True
+        elif arg == "--publish":
             publish = True
-        elif args[i] == "--help":
+        elif arg == "--confirm-approved":
+            confirm_approved = True
+        elif arg == "--help":
             print(__doc__)
             return 0
+        else:
+            print(f"ERROR: Unknown argument: {arg}", file=sys.stderr)
+            return 2
         i += 1
 
-    result = import_from_csv(dry_run=dry_run)
-
-    if dry_run:
-        print_classification_summary(result)
-        write_staged_report(result, STAGING_DIR)
-        print(f"\nDry-run complete. No files modified beyond staging report.")
-        return 0
+    if publish and dry_run_requested:
+        print(
+            "ERROR: --publish and --dry-run cannot be combined.",
+            file=sys.stderr,
+        )
+        return 2
 
     if publish:
-        if not STAGED_EVENTS_PATH.exists():
-            print(
-                "ERROR: Staged events not found. Run with --dry-run first.",
-                file=sys.stderr,
-            )
-            return 1
+        result = import_from_csv(dry_run=False, csv_path=input_path)
+        errors = validate_publish_request(
+            input_path or CSV_PATH,
+            output_path,
+            approval_ref,
+            confirm_approved,
+            result,
+        )
+        if errors:
+            for error in errors:
+                print(f"ERROR: {error}", file=sys.stderr)
+            print("Publish rejected. No files were written.", file=sys.stderr)
+            return 2
 
+        destination = Path(output_path)
         events_data = {"events": result["valid"]}
-        with open(DATA_DIR / "events.json", "w", encoding="utf-8") as f:
+        with open(destination, "w", encoding="utf-8") as f:
             json.dump(events_data, f, indent=2, ensure_ascii=False)
 
-        print(f"Published {len(result['valid'])} events to: {DATA_DIR / 'events.json'}")
+        print(
+            f"Published {len(result['valid'])} events to: {destination}"
+        )
         return 0
 
-    print("No action taken. Use --dry-run or --publish.", file=sys.stderr)
-    return 1
+    result = import_from_csv(dry_run=True, csv_path=input_path)
+    print_classification_summary(result)
+    write_staged_report(result, STAGING_DIR)
+    print(f"\nDry-run complete. No files modified beyond staging report.")
+    return 0
