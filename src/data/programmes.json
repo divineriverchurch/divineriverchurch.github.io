@@ -71,6 +71,11 @@
         "end_time": "04:00",
         "timezone": "Africa/Kampala"
       },
+      "visibility": {
+        "mode": "day_of",
+        "visible_from": "00:00",
+        "visible_until_next_day": "00:00"
+      },
       "exceptions": []
     },
     {
@@ -91,6 +96,11 @@
         "start_time": "20:00",
         "end_time": "04:00",
         "timezone": "Africa/Kampala"
+      },
+      "visibility": {
+        "mode": "day_of",
+        "visible_from": "00:00",
+        "visible_until_next_day": "00:00"
       },
       "exceptions": []
     }

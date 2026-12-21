@@ -28,6 +28,7 @@ from scripts.programmes_recurrence import (
     RecurrenceError,
     describe_recurrence,
     detect_schedule_overlaps,
+    get_programme_visibility,
     next_occurrences,
     occurrence_to_template_dict,
     validate_programme_recurrence,
@@ -2481,6 +2482,12 @@ def prepare_context(
                         count=3,
                     )
                 ]
+                visibility = get_programme_visibility(
+                    programme,
+                    build_now,
+                )
+                if visibility is not None:
+                    programme["visibility"] = visibility
             except RecurrenceError as exc:
                 fail(
                     f"Programme '{programme_id}' recurrence could not be rendered: {exc}"

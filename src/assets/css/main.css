@@ -2175,6 +2175,12 @@ html[data-theme="dark"] .home-live-times__row {
         background-color var(--transition-fast);
 }
 
+.programme-card[hidden],
+.programme-day[hidden] {
+    display: none;
+}
+
+
 .programme-card:hover {
     border-color: var(--color-primary);
 
