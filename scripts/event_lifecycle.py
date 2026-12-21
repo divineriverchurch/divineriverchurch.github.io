@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -211,10 +211,23 @@ def _resolve_look_back_months(policy: dict[str, Any]):
     return policy.get("archive_look_back_months")
 
 
+def _subtract_calendar_months(value: date, months: int) -> date:
+    month_index = value.month - 1 - months
+    year = value.year + month_index // 12
+    month = month_index % 12 + 1
+    day = _clamp_day_to_month(value.day, month, year)
+    return date(year, month, day)
+
+
 def compute_event_collections(events, policy, build_now=None):
     build_date = _resolve_build_date(build_now)
     look_back_months = _resolve_look_back_months(policy)
-    collections = {"upcoming": [], "ongoing": [], "previous": []}
+    collections = {
+        "upcoming": [],
+        "ongoing": [],
+        "previous": [],
+        "archived": [],
+    }
     for event in events:
         if event.get("source_year") == 2026:
             continue
@@ -230,14 +243,32 @@ def compute_event_collections(events, policy, build_now=None):
             collections["previous"].append(enriched)
     collections["upcoming"].sort(key=lambda e: e.get("date", "9999-12-31"))
     collections["ongoing"].sort(key=lambda e: e.get("start_time", "23:59") if e.get("start_time") else "00:00")
+    collections["previous"].sort(
+        key=lambda e: e.get("end_date") or e.get("date") or "1970-01-01",
+        reverse=True,
+    )
+
     if isinstance(look_back_months, int) and look_back_months > 0:
-        cutoff = build_date - timedelta(days=look_back_months * 31)
-        collections["previous"] = [
-            event
-            for event in collections["previous"]
-            if (event.get("end_date") or event.get("date") or "1970-01-01") >= cutoff.isoformat()
-        ]
-    collections["previous"].sort(key=lambda e: e.get("end_date", "1970-01-01"), reverse=True)
+        cutoff = _subtract_calendar_months(
+            build_date,
+            look_back_months,
+        ).isoformat()
+        recent: list[dict[str, Any]] = []
+        archived: list[dict[str, Any]] = []
+        for event in collections["previous"]:
+            final_date = (
+                event.get("end_date")
+                or event.get("date")
+                or "1970-01-01"
+            )
+            if final_date >= cutoff:
+                recent.append(event)
+            else:
+                event["archive_year"] = final_date[:4]
+                archived.append(event)
+        collections["previous"] = recent
+        collections["archived"] = archived
+
     return collections
 
 

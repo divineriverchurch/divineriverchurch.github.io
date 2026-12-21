@@ -3895,6 +3895,89 @@ html[data-theme="dark"] .home-live-times__row {
 
 
 /* =========================================================
+   Earlier Events Archive
+   ========================================================= */
+
+.events-archive {
+    margin-top: var(--space-6);
+
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+
+    background: var(--color-surface);
+}
+
+
+.events-archive__summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: var(--space-3);
+
+    min-height: 44px;
+    padding: var(--space-4) var(--space-5);
+
+    color: var(--color-text);
+
+    font-weight: 800;
+
+    cursor: pointer;
+}
+
+
+.events-archive__summary:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 3px;
+}
+
+
+.events-archive__summary::marker {
+    color: var(--color-primary);
+}
+
+
+.events-archive__title {
+    color: var(--color-primary);
+}
+
+
+.events-archive__count {
+    padding: var(--space-1) var(--space-3);
+
+    border-radius: var(--radius-pill);
+
+    background: var(--color-surface-alt);
+    color: var(--color-text);
+
+    font-size: var(--font-size-sm);
+}
+
+
+.events-archive[open] .events-archive__summary {
+    border-bottom: 1px solid var(--color-border);
+}
+
+
+.events-archive__body {
+    padding: var(--space-5);
+}
+
+
+.events-archive__year + .events-archive__year {
+    margin-top: var(--space-6);
+}
+
+
+.events-archive__year-title {
+    margin-bottom: var(--space-4);
+
+    color: var(--color-text);
+}
+
+
+/* =========================================================
    Previous Event Card
    ========================================================= */
 

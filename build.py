@@ -2607,6 +2607,7 @@ def prepare_context(
         + event_collections["upcoming"]
         + event_collections["ongoing"]
         + event_collections["previous"]
+        + event_collections["archived"]
     ):
         event["videos"] = videos_by_event.get(
             event.get("id"),
@@ -2701,6 +2702,7 @@ def prepare_context(
         "upcoming_events": event_collections["upcoming"],
         "ongoing_events": event_collections["ongoing"],
         "previous_events": event_collections["previous"],
+        "archived_events": event_collections["archived"],
         "event_policy": event_policy,
         "build_now": build_now.isoformat(),
         "testimonials": testimonials,

@@ -7,14 +7,20 @@ from pathlib import Path
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.event_lifecycle import (
     load_event_policy,
     _resolve_build_now,
+    _resolve_look_back_months,
     compute_event_status,
     compute_event_collections,
 )
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+KAMPALA = ZoneInfo("Africa/Kampala")
 
 
 def test_AT06_approved_future_hidden_before_publish_from():
@@ -143,10 +149,11 @@ def test_AT10_event_leaves_home_upcoming_moves_to_previous():
 
 
 def test_AT11_historical_look_back_respects_dec_01():
-    """Historical look-back respects the configurable DEC-01 policy boundaries."""
+    """Historical look-back resolves DEC-01 to the approved 3-month window."""
     policy = load_event_policy()
-    assert policy["archive_look_back_months"] is None
-    assert policy["decisions"]["DEC-01"] == "Exact public archive look-back window - pending configuration"
+    assert policy["archive_look_back_months"] == 3
+    assert policy["decisions"]["DEC-01"]["archive_look_back_months"] == 3
+    assert _resolve_look_back_months(policy) == 3
 
 
 def test_AT12_late_missed_scheduler_recomputes_state():
@@ -182,6 +189,103 @@ def test_AT12_late_missed_scheduler_recomputes_state():
     assert len(collections["previous"]) == 1
     all_ids = [e["id"] for e in collections["upcoming"] + collections["previous"]]
     assert len(all_ids) == len(set(all_ids))
+
+
+def _completed_event(event_id: str, final_date: str) -> dict:
+    return {
+        "id": event_id,
+        "title": event_id,
+        "date": final_date,
+        "end_date": final_date,
+        "start_time": "10:00",
+        "published": True,
+        "editorial": "approved",
+        "admin_state": "scheduled",
+    }
+
+
+def test_WP2_previous_and_archive_split_on_build_date():
+    """His Touch stays in Previous; a 2026-08-01 event moves to Archive."""
+    policy = load_event_policy()
+    build_now = datetime(2026, 12, 21, 12, 0, tzinfo=KAMPALA)
+    his_touch = _completed_event("his-touch-worship-experience-2026", "2026-10-25")
+    boundary = _completed_event("archive-boundary", "2026-09-21")
+    older = _completed_event("archive-older", "2026-08-01")
+
+    collections = compute_event_collections(
+        [his_touch, boundary, older], policy, build_now
+    )
+
+    assert [event["id"] for event in collections["previous"]] == [
+        "his-touch-worship-experience-2026",
+        "archive-boundary",
+    ]
+    assert [event["id"] for event in collections["archived"]] == ["archive-older"]
+    assert collections["archived"][0]["archive_year"] == "2026"
+
+
+def test_WP2_archive_window_uses_calendar_months_with_month_end_clamping():
+    policy = load_event_policy()
+    build_now = datetime(2026, 5, 31, 12, 0, tzinfo=KAMPALA)
+
+    collections = compute_event_collections(
+        [
+            _completed_event("inside-clamped-window", "2026-02-28"),
+            _completed_event("outside-clamped-window", "2026-02-27"),
+        ],
+        policy,
+        build_now,
+    )
+
+    assert [event["id"] for event in collections["previous"]] == [
+        "inside-clamped-window"
+    ]
+    assert [event["id"] for event in collections["archived"]] == [
+        "outside-clamped-window"
+    ]
+
+
+def test_WP2_look_back_override_keeps_backwards_compatible_behaviour():
+    policy = load_event_policy()
+    build_now = datetime(2026, 12, 21, 12, 0, tzinfo=KAMPALA)
+    events = [
+        _completed_event("recent", "2026-12-01"),
+        _completed_event("older", "2026-08-01"),
+    ]
+
+    no_window = dict(policy, archive_look_back_months=None, decisions={})
+    collections = compute_event_collections(events, no_window, build_now)
+    assert len(collections["previous"]) == 2
+    assert collections["archived"] == []
+
+    one_month = dict(policy, archive_look_back_months=1, decisions={})
+    collections = compute_event_collections(events, one_month, build_now)
+    assert [event["id"] for event in collections["previous"]] == ["recent"]
+    assert [event["id"] for event in collections["archived"]] == ["older"]
+
+
+def test_WP2_event_refresh_workflow_is_valid_yaml():
+    yaml = pytest.importorskip("yaml")
+    workflow_path = (
+        PROJECT_ROOT / ".github" / "workflows" / "event-lifecycle-refresh.yml"
+    )
+    text = workflow_path.read_text(encoding="utf-8")
+    workflow = yaml.safe_load(text)
+
+    triggers = workflow.get("on", workflow.get(True))
+    assert "schedule" in triggers
+    assert "workflow_dispatch" in triggers
+    assert triggers["schedule"] == [{"cron": "0 0 * * *"}]
+
+    assert "actions/checkout@" in text
+    assert "actions/setup-python@" in text
+    assert "python3 build.py" in text
+    assert "CLOUDFLARE_DEPLOY_HOOK_URL" in text
+    assert "if: env.CLOUDFLARE_DEPLOY_HOOK_URL != ''" in text
+    assert "git commit" not in text
+    assert "git push" not in text
+    assert "ghp_" not in text
+    assert "github_pat_" not in text
 
 
 def test_AT30_home_renders_honest_empty_state_no_past_events():
