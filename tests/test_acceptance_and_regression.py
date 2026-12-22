@@ -130,7 +130,12 @@ def make_gallery_harness(root: Path) -> dict:
         source_revision=GALLERY_SOURCE_REVISION,
         clock=clock,
     )
-    api = AdminAPI(cfg, audit=audit, gallery=service, environ={})
+    api = AdminAPI(
+        cfg,
+        audit=audit,
+        gallery=service,
+        environ={"ADMIN_ENV": "local"},
+    )
     return {
         "clock": clock,
         "audit": audit,

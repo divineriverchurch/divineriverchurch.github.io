@@ -135,7 +135,12 @@ def make_harness(
         source_revision=SOURCE_REVISION,
         clock=clock,
     )
-    api = AdminAPI(cfg, audit=audit, gallery=service, environ={})
+    api = AdminAPI(
+        cfg,
+        audit=audit,
+        gallery=service,
+        environ={"ADMIN_ENV": "local"},
+    )
     return {"clock": clock, "audit": audit, "storage": storage, "service": service, "api": api, "cfg": cfg}
 
 

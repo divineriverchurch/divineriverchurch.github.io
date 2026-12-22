@@ -25,7 +25,7 @@ from admin_worker.auth import (
     MockAuthForbidden,
     StaticJwksProvider,
 )
-from admin_worker.github_app import GitHubAppAdapter
+from admin_worker.github_app import GitHubAppAdapter, GitHubAppError
 
 ISSUER = "https://divine-river-test.cloudflareaccess.com"
 AUDIENCE = "divine-river-admin-test"
@@ -252,18 +252,25 @@ def test_AT20_forged_csrf_and_origin_are_rejected_before_writes():
 
 def test_AT20_mock_auth_is_impossible_in_production_or_cloudflare_preview():
     mock_config = config(auth_mode="mock")
-    local = make_api(mock_config)
-    response = local.handle("POST", "/admin/session", {"X-Mock-Email": "editor@example.test"})
-    assert response.status == 200
 
     with pytest.raises(MockAuthForbidden):
-        make_api(replace(mock_config, environment="production"))
+        make_api(mock_config, environ={})
 
     with pytest.raises(MockAuthForbidden):
-        make_api(mock_config, environ={"CF_PAGES": "1"})
+        make_api(mock_config, environ={"ADMIN_ENV": "production"})
+
+    with pytest.raises(MockAuthForbidden):
+        make_api(replace(mock_config, environment="production"), environ={"ADMIN_ENV": "local"})
+
+    with pytest.raises(MockAuthForbidden):
+        make_api(mock_config, environ={"ADMIN_ENV": "local", "CF_PAGES": "1"})
 
     with pytest.raises(MockAuthForbidden):
         make_api(mock_config, environ={"ADMIN_ENV": "preview"})
+
+    local = make_api(mock_config, environ={"ADMIN_ENV": "local"})
+    response = local.handle("POST", "/admin/session", {"X-Mock-Email": "editor@example.test"})
+    assert response.status == 200
 
     unknown = local.handle("POST", "/admin/session", {"X-Mock-Email": "nobody@example.test"})
     assert unknown.status == 403
@@ -496,6 +503,71 @@ def test_AT22_github_app_adapter_creates_authenticated_draft_pr():
     assert "created_by" not in decoded_draft
     assert "editor@example.test" not in json.dumps(decoded_draft)
     assert "editor@example.test" not in transport.requests[-1][3]["body"]
+
+
+def test_WP5_github_adapter_rejects_main_and_redacts_staff_emails():
+    with pytest.raises(GitHubAppError):
+        GitHubAppAdapter(
+            app_id="12345",
+            installation_id="67890",
+            private_key=PRIVATE_PEM,
+            repository="divine-river/test-site",
+            base_branch="main",
+        )
+
+    class RecordingTransport:
+        def __init__(self):
+            self.requests = []
+
+        def request(self, method, url, headers, payload=None):
+            self.requests.append((method, url, dict(headers), payload))
+            if url.endswith("/access_tokens"):
+                return 201, {"token": "installation-token"}
+            if "/git/ref/heads/" in url:
+                return 200, {"object": {"sha": "base-sha"}}
+            if url.endswith("/git/refs"):
+                return 201, {"ref": "refs/heads/admin/test"}
+            if "/contents/" in url:
+                return 201, {"commit": {"sha": "commit-sha"}}
+            if url.endswith("/pulls"):
+                return 201, {
+                    "number": 8,
+                    "html_url": "https://github.com/divine-river/test-site/pull/8",
+                }
+            raise AssertionError(url)
+
+    transport = RecordingTransport()
+    adapter = GitHubAppAdapter(
+        app_id="12345",
+        installation_id="67890",
+        private_key=PRIVATE_PEM,
+        repository="divine-river/test-site",
+        base_branch="joels-branch",
+        transport=transport,
+    )
+    adapter.create_draft_pr(
+        {
+            "id": "draft456",
+            "event_id": "his-touch-worship-experience-2026",
+            "title": "Contact editor@example.test",
+            "details": {"owner": "Admin@Example.Test"},
+            "created_by": "editor@example.test",
+            "created_by_role": "media_editor",
+            "approved_by": "approver@example.test",
+            "source_revision": SOURCE_REVISION,
+        }
+    )
+
+    encoded = transport.requests[-2][3]["content"]
+    committed = base64.b64decode(encoded).decode("utf-8")
+    assert "editor@example.test" not in committed.lower()
+    assert "approver@example.test" not in committed.lower()
+    assert "[redacted-email]" in committed
+
+    pull = transport.requests[-1][3]
+    assert "editor@example.test" not in pull["title"].lower()
+    assert "@example.test" not in pull["body"].lower()
+    assert "[redacted-email]" in pull["title"]
 
 
 def test_REG05_public_build_excludes_admin_secrets_and_private_drafts(tmp_path):
