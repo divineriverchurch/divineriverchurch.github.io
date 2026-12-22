@@ -25,7 +25,7 @@ Additional enforced rules:
 - Cleanup request and cleanup approval require an independent administrator.
 - Actor, role, timestamps, source revision, and approval metadata come from verified server context; client-supplied values are ignored.
 - Every mutating request requires `X-CSRF-Token` issued by `POST /admin/session`; origin checks apply when `ADMIN_ALLOWED_ORIGIN` is configured.
-- Mock authentication is allowed only for `ADMIN_ENV=local` or `test` with no Cloudflare environment markers. Production, preview, staging, and Cloudflare environments reject mock auth.
+- Mock authentication requires an explicit `ADMIN_ENV=local` or `test`. Unset `ADMIN_ENV`, production/preview/staging values (including `ENV`/`APP_ENV`), and Cloudflare environment markers all reject mock auth.
 
 ## Deployment boundary and configuration
 
@@ -35,8 +35,8 @@ Put `admin_worker.wsgi:application` behind Cloudflare Access and require Access 
 
 | Variable | Placeholder / rule |
 | --- | --- |
-| `ADMIN_ENV` | `production` in production; `local` only for local development |
-| `ADMIN_AUTH_MODE` | `cloudflare` in production; `mock` only locally |
+| `ADMIN_ENV` | `production` in production; `local` or `test` is required explicitly for mock auth |
+| `ADMIN_AUTH_MODE` | `cloudflare` in production; `mock` only with explicit local/test `ADMIN_ENV` |
 | `CF_ACCESS_TEAM_DOMAIN` | `REPLACE_WITH_TEAM.cloudflareaccess.com` |
 | `CF_ACCESS_ISSUER` | `https://REPLACE_WITH_TEAM.cloudflareaccess.com` |
 | `CF_ACCESS_AUD` | `REPLACE_WITH_ACCESS_APPLICATION_AUDIENCE` |
@@ -45,7 +45,7 @@ Put `admin_worker.wsgi:application` behind Cloudflare Access and require Access 
 | `ADMIN_CSRF_SECRET` | Long random secret, minimum 16 characters |
 | `ADMIN_ALLOWED_ORIGIN` | `https://REPLACE_WITH_ADMIN_ORIGIN` |
 | `ADMIN_GITHUB_REPOSITORY` | `REPLACE_WITH_OWNER/REPOSITORY` |
-| `ADMIN_BASE_BRANCH` | `joels-branch` for current Prototype 4 workflow |
+| `ADMIN_BASE_BRANCH` | Non-`main` integration branch (`joels-branch`); `github_app.py` rejects `main`/`master` |
 | `ADMIN_SOURCE_REVISION` | Server-provided commit SHA (fallback `GITHUB_SHA` / `CF_PAGES_COMMIT_SHA`) |
 | `ADMIN_AUDIT_PATH` | `REPLACE_WITH_PRIVATE_AUDIT_LOG_PATH` |
 | `ADMIN_GALLERY_BACKUP_ROOT` | `REPLACE_WITH_PRIVATE_GALLERY_BACKUP_ROOT` (alias `ADMIN_GALLERY_STORAGE_ROOT`) |
@@ -57,14 +57,32 @@ Put `admin_worker.wsgi:application` behind Cloudflare Access and require Access 
 | `GITHUB_APP_INSTALLATION_ID` | `REPLACE_WITH_GITHUB_APP_INSTALLATION_ID` |
 | `GITHUB_APP_PRIVATE_KEY` | PEM from secret store; never commit |
 
-`DEC-03` remains open until the Cloudflare Access team/application, staff email allow-list, GitHub App permissions, and private gallery backup storage are actually configured and verified.
+`DEC-03` remains open until the Cloudflare Access team/application, staff email allow-list, GitHub App permissions, private gallery backup storage, private audit-log path, CSRF secret, and deploy hook are actually configured and verified. `admin_worker/.env.example` lists placeholders only.
+
+## Prototype 4 work-package operations
+
+- **Importer (WP1):** `scripts/import_annual_planner.py --publish` now requires `--approval-ref`, `--confirm-approved`, and an explicit `--output`. Blank refs, fixture bypass labels (`test`, `fixture`, `2026`), fixture-to-production writes, collisions, and unverified rows are rejected. `.github/workflows/annual-planner-dry-run.yml` is manual dry-run only.
+- **Event lifecycle (WP2):** `DEC-01` keeps every completed event published. The Previous Events carousel shows the last three calendar months; older events sit in the collapsed year-grouped archive. `event-lifecycle-refresh.yml` rebuilds daily at 00:00 UTC (03:00 EAT) and uses `CLOUDFLARE_DEPLOY_HOOK_URL` when provisioned, otherwise logs a skip. Optional GitHub Pages dispatch requires `refs/heads/main`, `ENABLE_PAGES_DAILY_REFRESH=true`, and no Cloudflare hook.
+- **Overnight timer (WP3):** the two overnight prayers are visible from `00:00` EAT on the occurrence day until `00:00` the next day, evaluated again at midnight in an open tab. This intentionally hides the card four hours before the `20:00-04:00` session ends; set `visible_until_next_day` to `04:00` to cover the full session. Exception dates suppress visibility. `DEC-05` overlap detection is unchanged.
+- **Events display (WP4):** blank optional event fields are omitted (`DEC-06`); Home uses `home.events.empty_message` before the lifecycle fallback.
+- **Admin/CI (WP5):** mock auth requires explicit `ADMIN_ENV=local|test`; committed draft payloads, PR titles, and PR bodies redact email addresses; actor identity stays in the private audit log. `.github/workflows/ci.yml` is read-only.
+- **Gallery workflows (WP6):** `gallery-backup-verify.yml` is a manual read-only manifest/hash check; `gallery-cleanup-plan.yml` is a manual 90-day dry-run plan. Neither deletes data or commits.
+
+### Manual gallery workflows
+
+```bash
+gh workflow run gallery-backup-verify.yml -f manifest_path=<optional-non-secret-path>
+gh workflow run gallery-cleanup-plan.yml -f approval_ticket=<tracking-label>
+```
+
+Both skip private storage when `DEC-03` is not provisioned and upload report artifacts. Real cleanup still requires the admin app, verified backups, and an independent second administrator approval.
 
 ## Content draft and approval operations
 
 1. Editor/administrator/developer/automation submits a draft via `POST /admin/drafts`.
 2. Approver/administrator requests preview via `POST /admin/preview` and reviews the proposed change.
 3. Approver/administrator approves via `POST /admin/approve`; self-approval is rejected and approval metadata is server-derived.
-4. Approved content is sent through the GitHub App adapter as a draft pull request against the configured base branch (`joels-branch`). The adapter creates `admin/<draft_id>` and never commits directly to `main`.
+4. Approved content is sent through the GitHub App adapter as a draft pull request against the configured base branch (`joels-branch`). The adapter creates `admin/<draft_id>` and never commits directly to `main`. Because `main`/`master` are rejected as `base_branch`, a non-`main` staging/integration branch is required unless the owner explicitly approves a draft-PR-only `main` base.
 5. Review the draft PR, allow CI/tests to pass, then merge through the normal owner-approved workflow.
 6. Code, template, or script drafts require `modify_code` permission (administrator or developer) even if submitted by another role.
 
@@ -132,7 +150,7 @@ Use this runbook when a staff member changes role, leaves the team, or a credent
 6. Review `ADMIN_AUDIT_PATH` entries for actions by the revoked actor; preserve a copy before any retention cleanup.
 7. Confirm unauthenticated and revoked-email requests receive 401/403 with no side effects (`AT20`).
 8. If private gallery backups are stored externally, rotate access credentials and verify backup hashes before continuing operations.
-9. Run `python3 -m pytest -q` (48 tests) and confirm no secrets or staff allow-lists exist in `dist/` (`REG05`).
+9. Run `python3 -m pytest -q` (current suite: 79 tests) and confirm no secrets or staff allow-lists exist in `dist/` (`REG05`).
 
 ## Operational guardrails
 

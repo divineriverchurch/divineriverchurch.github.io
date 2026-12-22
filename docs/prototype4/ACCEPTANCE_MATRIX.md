@@ -1,6 +1,16 @@
 # Prototype 4 Acceptance Matrix
 
-Status: Stage 7 complete on `joels-branch`.
+Status: WP0-WP7 complete on `joels-branch` (Prototype 4 release candidate).
+
+Work package commits on `joels-branch`:
+
+- `7a207e4` WP1 - importer approval guard and dry-run workflow
+- `005bea0` WP2 - 3-month Previous Events window, archive, lifecycle refresh
+- `3a0212c` WP3 - `Africa/Kampala` overnight prayer day-of timer
+- `1c471b7` WP4 - Home empty-state alignment and archive/recording checks
+- `263785d` WP5 - admin fail-closed guards, env template, CI
+- `6883c90` WP6 - gallery backup verification and cleanup plan workflows
+- WP7 commit - dev URL warning, Cloudflare `_headers`, release docs sync
 
 Full suite command:
 
@@ -8,16 +18,29 @@ Full suite command:
 python3 -m pytest -q
 ```
 
-Latest result: `48 passed`.
+Latest result: `79 passed`.
 
 Supporting verification:
 
 ```bash
+python3 -m compileall -q build.py scripts admin_worker
 SITE_BASE_URL=https://divineriverchurch.org python3 build.py
-SITE_BASE_URL=http://localhost:8000 python3 build.py
+SITE_BASE_URL=http://localhost:8001 python3 build.py
 node --check src/assets/js/main.js
 git diff --check
 ```
+
+Prototype 4 work-package coverage:
+
+| WP | Delivered | Primary tests |
+| --- | --- | --- |
+| WP1 | `--publish` requires `--approval-ref` + `--confirm-approved`; fixture-to-production blocked; `annual-planner-dry-run.yml` | `tests/test_import_planner_guard.py` |
+| WP2 | `DEC-01` 3-month default, collapsed archive, calendar-month clamping, rebuilt daily refresh | `tests/test_event_lifecycle.py`, `tests/test_events_ui_and_videos.py` |
+| WP3 | `DEC-05` `00:00`-to-next-`00:00` `Africa/Kampala` visibility timer; JS boundary tests | `tests/test_programmes_and_sessions.py` |
+| WP4 | `DEC-06` omission, `home.events.empty_message`, archive recording integration | `tests/test_events_ui_and_videos.py` |
+| WP5 | Explicit `ADMIN_ENV=local|test` mock guard, draft-PR email redaction, `.env.example`, `ci.yml` | `tests/test_admin_mvp.py`, `tests/test_wp5_admin_artifacts.py` |
+| WP6 | Manual read-only backup verify and dry-run cleanup plan workflows | `tests/test_wp6_gallery_workflows.py` |
+| WP7 | Dev URL warning uses resolved URL; `dist/_headers`; release docs and output checks | `tests/test_wp7_release_readiness.py` |
 
 ## Automated acceptance tests (AT01-AT30)
 
@@ -70,3 +93,6 @@ git diff --check
 - `REG01` checks all eight generated page routes, shared header/nav/theme markup, CSS design tokens, and JavaScript initialization tokens.
 - `REG04` requires canonical URL support in `build.py` and `src/templates/base.html`. The 404 page intentionally emits no canonical link.
 - `REG05` scans binary and text output files by raw bytes, not only UTF-8 text.
+- WP2 keeps all completed events published: the last three calendar months are in `previous_events`, older events in the collapsed `archived_events` archive. `His Touch 2026` remains in Previous on the release build date.
+- WP3 keeps the `20:00-04:00` prayer times unchanged. The owner window is `00:00` to next-day `00:00` EAT, so the card hides four hours before the session ends; `visible_until_next_day: "04:00"` covers the full session if the owner chooses that later.
+- WP7 builds both production and `http://localhost:8001`, checks all eight canonical URLs, `?v=<hash>` CSS/JS URLs, `_headers`, sitemap, robots, theme tokens, and a clean `dist/` scan.

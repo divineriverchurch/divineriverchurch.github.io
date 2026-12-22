@@ -2911,7 +2911,7 @@ def resolve_base_url(
     if "localhost" in base_url:
         warn(
             "Using development SITE_BASE_URL "
-            "'http://localhost:8000'. "
+            f"'{base_url}'. "
             "Set SITE_BASE_URL before "
             "production build."
         )
@@ -3001,6 +3001,42 @@ def generate_robots(
     )
 
 
+def generate_headers() -> None:
+
+    # Cloudflare Pages reads _headers; GitHub Pages ignores it.
+    # Asset filenames are stable, so _headers keeps a conservative
+    # one-day cache while the ?v=<hash> query string busts changes.
+    content = (
+        "/*\n"
+        "  X-Content-Type-Options: nosniff\n"
+        "  Referrer-Policy: strict-origin-when-cross-origin\n"
+        "  X-Frame-Options: DENY\n"
+        "\n"
+        "/*.html\n"
+        "  Cache-Control: public, max-age=0, must-revalidate\n"
+        "\n"
+        "/\n"
+        "  Cache-Control: public, max-age=0, must-revalidate\n"
+        "\n"
+        "/assets/*\n"
+        "  Cache-Control: public, max-age=86400, stale-while-revalidate=604800\n"
+    )
+
+    path = (
+        DIST_DIR
+        / "_headers"
+    )
+
+    path.write_text(
+        content,
+        encoding="utf-8",
+    )
+
+    print(
+        "GENERATED: dist/_headers"
+    )
+
+
 def generate_404(
     environment: Environment,
     shared_context: dict[str, Any],
@@ -3055,6 +3091,7 @@ def validate_output() -> None:
         DIST_DIR / "404.html",
         DIST_DIR / "robots.txt",
         DIST_DIR / "sitemap.xml",
+        DIST_DIR / "_headers",
         DIST_DIR / "assets" / "css" / "main.css",
         DIST_DIR / "assets" / "css" / "responsive.css",
         DIST_DIR / "assets" / "js" / "main.js",
@@ -3197,6 +3234,8 @@ def build() -> None:
     generate_robots(
         base_url
     )
+
+    generate_headers()
 
     print(
         "9. Validating generated output..."

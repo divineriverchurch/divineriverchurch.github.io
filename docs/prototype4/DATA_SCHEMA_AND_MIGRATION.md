@@ -113,7 +113,8 @@ Rules enforced by `scripts/event_videos.py` and `build.py`:
 - Monthly recurrence supports last weekday patterns such as last Friday (`last-friday-overnight-prayers`).
 - Exceptions can cancel or move one occurrence without deleting the base programme.
 - `DEC-05` overlap between Wednesday Mid-Week Services and Wednesday Overnight Prayers (20:00-21:00) is preserved and flagged for review, not silently resolved.
-- `build.py` computes `next_occurrences` and `programme_overlaps` for the Programme page.
+- Overnight records may add `visibility` with `mode: day_of`, `visible_from`, and `visible_until_next_day` (both `00:00` for the owner-approved 24-hour window in `Africa/Kampala`). Exception dates suppress visibility. `00:00` hides the card four hours before the `20:00-04:00` session ends; `04:00` would cover the full session.
+- `build.py` computes `next_occurrences`, `visibility.is_visible_today`, and `programme_overlaps` for the Programme page.
 - Tests: `tests/test_programmes_and_sessions.py` (`AT09`, `AT13`, `AT14`, `AT15`).
 
 ## Event policy reference (`src/data/event_policy.json`)
@@ -121,24 +122,24 @@ Rules enforced by `scripts/event_videos.py` and `build.py`:
 | Key | Current value |
 | --- | --- |
 | `default_publish_lead_months` | `2` |
-| `archive_look_back_months` | `null` (pending `DEC-01`) |
+| `archive_look_back_months` | `3` (`DEC-01`: Previous Events default; older events stay in the collapsed archive) |
 | `timezone` | `Africa/Kampala` |
 | `mandatory_fields` | `date`, `end_date`, `activity` |
 | `optional_fields` | `title`, `summary`, `start_time`, `end_time`, `venue`, `venue_short`, `poster`, `featuring`, `sessions`, `videos`, `admission` |
 | `visibility_states` | `draft`, `pending_review`, `approved`, `rejected` |
 | `admin_states` | `scheduled`, `cancelled`, `postponed` |
 | `lifecycle.publish_from_computation` | 2 calendar months before event start, with month-end clamping |
-| `lifecycle.previous_events_look_back` | Configurable via `DEC-01`; no automatic look-back for test fixtures |
+| `lifecycle.previous_events_look_back` | 3 calendar months by default (`DEC-01`); older completed events remain published in `archived_events` |
 | `lifecycle.empty_state_message` | `No upcoming events have been published` |
 
 Owner decisions remain open until the project owner supplies values or approvals:
 
-- `DEC-01`: exact public archive look-back window.
-- `DEC-02`: official 2027 calendar not yet supplied.
+- `DEC-01`: resolved for Prototype 4 as a 3-month window plus collapsed archive; owner confirmation remains in the release checklist.
+- `DEC-02`: official 2027 calendar not yet supplied; 2026 fixtures are not published.
 - `DEC-03`: Cloudflare Access staff emails, GitHub App permissions, private backup storage not yet configured.
 - `DEC-04`: *His Touch 2026* date/time discrepancy; do not silently alter.
-- `DEC-05`: Wednesday 8-9 PM overlap; keep both and flag for review.
-- `DEC-06`: missing optional fields omit cleanly by default.
+- `DEC-05`: Wednesday 8-9 PM overlap; keep both and flag for review. Timer cutoff is `00:00` pending owner sign-off on `00:00` vs `04:00`.
+- `DEC-06`: resolved for Prototype 4; missing optional fields omit cleanly by default.
 
 ## 2026 annual planner import fixture
 
@@ -186,7 +187,7 @@ PY
 3. Transform staged rows into canonical event records with approved public fields, media, and `editorial`/`admin_state` values.
 4. Keep optional fields omitted when not supplied (`DEC-06`).
 5. Do not invent posters, guest names, venues, service times, or external URLs.
-6. Run `python3 -m pytest -q` (must pass 48 tests including `AT01-AT05` and `REG01-REG05`).
+6. Run `python3 -m pytest -q` (must pass 79 tests including `AT01-AT05` and `REG01-REG05`).
 7. Run `SITE_BASE_URL=<approved production URL> python3 build.py` and inspect `dist/sitemap.xml`, `dist/robots.txt`, canonical links, and event output.
 8. Submit changes through the content workflow; do not publish by editing `dist/`.
 
