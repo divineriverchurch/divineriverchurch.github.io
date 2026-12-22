@@ -523,18 +523,17 @@ def _end_weekday(parsed: dict[str, Any]) -> str:
 def describe_recurrence(programme: dict[str, Any]) -> str:
     """Return a human-readable description of a programme recurrence."""
     parsed = _parse_recurrence(programme)
-    tz_name = getattr(parsed["timezone"], "key", str(parsed["timezone"]))
     start_label = _format_time_12(parsed["start_time"])
     end_label = _format_time_12(parsed["end_time"])
     end_day = _end_weekday(parsed)
     if parsed["type"] == "weekly":
         return (
             f"Every {parsed['weekday']}, {start_label} to "
-            f"{end_day} {end_label} ({tz_name})"
+            f"{end_day} {end_label}"
         )
     return (
         f"Last {parsed['weekday']} of every month, {start_label} to "
-        f"{end_day} {end_label} ({tz_name})"
+        f"{end_day} {end_label}"
     )
 
 

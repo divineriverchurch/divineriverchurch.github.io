@@ -23,6 +23,7 @@ from scripts.event_sessions import (
     validate_sessions,
 )
 from scripts.programmes_recurrence import (
+    describe_recurrence,
     detect_schedule_overlaps,
     generate_occurrences,
     get_programme_visibility,
@@ -559,3 +560,14 @@ assert.equal(
         capture_output=True,
         text=True,
     )
+
+
+
+def test_WP7_programme_descriptions_omit_timezone_label():
+    for programme_id in (
+        "wednesday-overnight-prayers",
+        "last-friday-overnight-prayers",
+    ):
+        description = describe_recurrence(programme_by_id(programme_id))
+        assert "Africa/Kampala" not in description
+        assert "EAT" not in description
