@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import time
 import urllib.error
 import urllib.request
@@ -10,9 +11,28 @@ from typing import Any, Mapping, Protocol
 
 import jwt
 
+EMAIL_PATTERN = re.compile(
+    r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+)
+PROTECTED_BASE_BRANCHES = frozenset({"main", "master"})
+
 
 class GitHubAppError(RuntimeError):
     pass
+
+
+def redact_emails(value: Any) -> Any:
+    """Recursively replace email addresses in committed GitHub payloads."""
+    if isinstance(value, str):
+        return EMAIL_PATTERN.sub("[redacted-email]", value)
+    if isinstance(value, list):
+        return [redact_emails(item) for item in value]
+    if isinstance(value, dict):
+        return {
+            redact_emails(key): redact_emails(item)
+            for key, item in value.items()
+        }
+    return value
 
 
 @dataclass(frozen=True)
@@ -77,6 +97,10 @@ class GitHubAppAdapter:
     ) -> None:
         if not app_id or not installation_id or not private_key or not repository:
             raise GitHubAppError("GitHub App credentials and repository are required.")
+        if base_branch.strip().lower() in PROTECTED_BASE_BRANCHES:
+            raise GitHubAppError(
+                "The GitHub App adapter must target a non-default working branch."
+            )
         self.app_id = app_id
         self.installation_id = installation_id
         self.private_key = private_key
@@ -143,11 +167,13 @@ class GitHubAppAdapter:
         if status not in {200, 201}:
             raise GitHubAppError("Unable to create the feature branch.")
 
-        commit_payload = {
-            key: value
-            for key, value in draft.items()
-            if key not in {"created_by", "created_by_role", "approved_by"}
-        }
+        commit_payload = redact_emails(
+            {
+                key: value
+                for key, value in draft.items()
+                if key not in {"created_by", "created_by_role", "approved_by"}
+            }
+        )
         encoded = base64.b64encode(
             json.dumps(commit_payload, sort_keys=True, indent=2).encode("utf-8")
         ).decode("ascii")
@@ -170,11 +196,13 @@ class GitHubAppAdapter:
             f"{self.api_base}/repos/{self.repository}/pulls",
             headers,
             {
-                "title": f"[Admin Draft] {draft.get('title', draft_id)}",
+                "title": redact_emails(
+                    f"[Admin Draft] {draft.get('title', draft_id)}"
+                ),
                 "head": branch,
                 "base": base_ref,
                 "draft": True,
-                "body": (
+                "body": redact_emails(
                     f"Admin draft `{draft_id}` for event "
                     f"`{draft.get('event_id', '')}`.\n\n"
                     f"Submitted by role `{draft.get('created_by_role', '')}`. "

@@ -1,6 +1,227 @@
 "use strict";
 
 
+// ========================================================
+// PURE PROGRAMME VISIBILITY HELPERS
+//
+// Kept outside the DOM bootstrap so the Kampala calendar
+// boundaries can be verified directly with Node.
+// ========================================================
+
+const KAMPALA_TIME_ZONE = "Africa/Kampala";
+const MAX_TIMEOUT_MS = 2147483647;
+
+
+function parseHHMM(value) {
+
+    const [hours, minutes] = String(value || "00:00")
+        .split(":")
+        .map(Number);
+
+    return (hours * 3600) + (minutes * 60);
+
+}
+
+
+function getZonedParts(date, timeZone = KAMPALA_TIME_ZONE) {
+
+    const formatter = new Intl.DateTimeFormat(
+        "en-GB",
+        {
+            timeZone,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hourCycle: "h23"
+        }
+    );
+
+    const parts = {};
+
+    formatter
+        .formatToParts(date)
+        .forEach((part) => {
+
+            if (part.type !== "literal") {
+                parts[part.type] = part.value;
+            }
+
+        });
+
+    return {
+        year: Number(parts.year),
+        month: Number(parts.month),
+        day: Number(parts.day),
+        hour: Number(parts.hour),
+        minute: Number(parts.minute),
+        second: Number(parts.second)
+    };
+
+}
+
+
+function calendarWeekdayIndex(parts) {
+
+    return new Date(
+        Date.UTC(parts.year, parts.month - 1, parts.day)
+    ).getUTCDay();
+
+}
+
+
+function daysInMonth(year, month) {
+
+    return new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+}
+
+
+function shiftDateParts(parts, days) {
+
+    const shifted = new Date(
+        Date.UTC(parts.year, parts.month - 1, parts.day + days)
+    );
+
+    return {
+        year: shifted.getUTCFullYear(),
+        month: shifted.getUTCMonth() + 1,
+        day: shifted.getUTCDate()
+    };
+
+}
+
+
+function datePartsKey(parts) {
+
+    return [
+        String(parts.year).padStart(4, "0"),
+        String(parts.month).padStart(2, "0"),
+        String(parts.day).padStart(2, "0")
+    ].join("-");
+
+}
+
+
+function isOccurrenceDate(parts, config) {
+
+    const weekday = calendarWeekdayIndex(parts);
+
+    if (config.recurrenceKind === "weekly") {
+        return weekday === config.targetWeekdayIndex;
+    }
+
+    if (config.recurrenceKind === "monthly_last_weekday") {
+        return (
+            weekday === config.targetWeekdayIndex &&
+            parts.day + 7 > daysInMonth(parts.year, parts.month)
+        );
+    }
+
+    return false;
+
+}
+
+
+function normalizeVisibilityConfig(config) {
+
+    return {
+        recurrenceKind: config.recurrenceKind,
+        targetWeekdayIndex: Number(config.targetWeekdayIndex),
+        timeZone: config.timeZone || KAMPALA_TIME_ZONE,
+        visibleFrom: config.visibleFrom || "00:00",
+        visibleUntilNextDay: config.visibleUntilNextDay || "00:00",
+        exceptions: Array.isArray(config.exceptions)
+            ? config.exceptions
+            : []
+    };
+
+}
+
+
+function isProgrammeVisible(now, rawConfig) {
+
+    const config = normalizeVisibilityConfig(rawConfig);
+    const parts = getZonedParts(now, config.timeZone);
+    const from = parseHHMM(config.visibleFrom);
+    const until = parseHHMM(config.visibleUntilNextDay);
+    const nowSeconds =
+        (parts.hour * 3600) +
+        (parts.minute * 60) +
+        parts.second;
+
+    let anchor = null;
+
+    if (from === until) {
+
+        anchor = nowSeconds >= from
+            ? parts
+            : shiftDateParts(parts, -1);
+
+    } else if (until > from) {
+
+        if (nowSeconds < from || nowSeconds >= until) {
+            return false;
+        }
+
+        anchor = parts;
+
+    } else if (nowSeconds >= from) {
+
+        anchor = parts;
+
+    } else if (nowSeconds < until) {
+
+        anchor = shiftDateParts(parts, -1);
+
+    } else {
+
+        return false;
+
+    }
+
+    if (!isOccurrenceDate(anchor, config)) {
+        return false;
+    }
+
+    return !config.exceptions.includes(datePartsKey(anchor));
+
+}
+
+
+function millisecondsUntilNextMidnight(now, timeZone = KAMPALA_TIME_ZONE) {
+
+    const parts = getZonedParts(now, timeZone);
+    const secondsOfDay =
+        (parts.hour * 3600) +
+        (parts.minute * 60) +
+        parts.second;
+
+    return Math.max(
+        0,
+        ((86400 - secondsOfDay) * 1000) - now.getMilliseconds()
+    );
+
+}
+
+
+const programmeVisibilityApi = {
+    parseHHMM,
+    getZonedParts,
+    isProgrammeVisible,
+    millisecondsUntilNextMidnight
+};
+
+
+if (typeof module !== "undefined" && module.exports) {
+    module.exports = programmeVisibilityApi;
+}
+
+
+if (typeof document !== "undefined") {
+
 document.addEventListener("DOMContentLoaded", () => {
 
     // ========================================================
@@ -1884,6 +2105,136 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
     // ========================================================
+    // OVERNIGHT PRAYER DAY-OF VISIBILITY
+    // ========================================================
+
+    const visibilityCards = Array.from(
+        document.querySelectorAll(
+            "[data-programme-visibility]"
+        )
+    );
+
+    if (visibilityCards.length) {
+
+        const visibilityEntries = visibilityCards.map(
+            (card) => {
+
+                let exceptions = [];
+
+                try {
+                    exceptions = JSON.parse(
+                        card.dataset.exceptions || "[]"
+                    );
+                } catch (error) {
+                    exceptions = [];
+                }
+
+                return {
+                    card,
+                    config: {
+                        recurrenceKind: card.dataset.recurrenceKind,
+                        targetWeekdayIndex: Number(
+                            card.dataset.targetWeekday
+                        ),
+                        timeZone: card.dataset.timezone,
+                        visibleFrom: card.dataset.visibleFrom,
+                        visibleUntilNextDay:
+                            card.dataset.visibleUntilNextDay,
+                        exceptions
+                    }
+                };
+
+            }
+        );
+
+        const programmeDays = Array.from(
+            document.querySelectorAll("[data-programme-day]")
+        );
+
+        let visibilityTimer = null;
+
+
+        function applyProgrammeVisibility(now = new Date()) {
+
+            visibilityEntries.forEach(
+                ({ card, config }) => {
+
+                    const visible = isProgrammeVisible(
+                        now,
+                        config
+                    );
+
+                    card.hidden = !visible;
+                    card.dataset.visibleToday = String(visible);
+
+                }
+            );
+
+            programmeDays.forEach((day) => {
+
+                if (
+                    !day.querySelector(
+                        "[data-programme-visibility]"
+                    )
+                ) {
+                    return;
+                }
+
+                const hasVisibleCard = Array.from(
+                    day.querySelectorAll(".programme-card")
+                ).some((card) => !card.hidden);
+
+                day.hidden = !hasVisibleCard;
+
+            });
+
+        }
+
+
+        function scheduleProgrammeVisibility() {
+
+            if (visibilityTimer !== null) {
+                window.clearTimeout(visibilityTimer);
+            }
+
+            const delay = Math.min(
+                millisecondsUntilNextMidnight(new Date()),
+                MAX_TIMEOUT_MS
+            );
+
+            visibilityTimer = window.setTimeout(
+                () => {
+
+                    applyProgrammeVisibility();
+                    scheduleProgrammeVisibility();
+
+                },
+                delay + 250
+            );
+
+        }
+
+
+        applyProgrammeVisibility();
+        scheduleProgrammeVisibility();
+
+
+        document.addEventListener(
+            "visibilitychange",
+            () => {
+
+                if (!document.hidden) {
+                    applyProgrammeVisibility();
+                    scheduleProgrammeVisibility();
+                }
+
+            }
+        );
+
+    }
+
+
+    // ========================================================
     // FLOATING NAVBAR - SCROLL STATE
     // ========================================================
 
@@ -1938,3 +2289,5 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
 }); // End DOMContentLoaded
+
+} // End document guard

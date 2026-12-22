@@ -101,12 +101,12 @@ The same AT29 test publishes an approved replacement (`v1 -> v2`), attempts an i
 ### Recovery
 
 1. Check the event record fields (`date`, `end_date`, `start_time`, `sessions`, `published`, `editorial`, `admin_state`) and `src/data/event_policy.json`.
-2. Confirm `Africa/Kampala` timezone and lead-time policy. `DEC-01` archive look-back is currently `null` pending owner configuration; do not invent a public archive window.
+2. Confirm `Africa/Kampala` timezone and lead-time policy. `DEC-01` is a 3-month Previous Events window; older completed events stay published in the collapsed archive. Do not drop them or change the window without owner approval.
 3. Recompute state locally via tests:
    ```bash
    python3 -m pytest -q tests/test_event_lifecycle.py tests/test_programmes_and_sessions.py
    ```
-4. Manually trigger `.github/workflows/event-lifecycle-refresh.yml` with `workflow_dispatch` if needed. Note: the current workflow is a lightweight refresh/deploy-hook workflow; it does not itself rebuild content in this repository. If published output must change, rebuild/deploy through the normal deployment workflow and verify `dist/events/index.html` and Home output.
+4. Manually trigger `.github/workflows/event-lifecycle-refresh.yml` with `workflow_dispatch` if needed. It checks out the repo, installs dependencies, rebuilds with `SITE_BASE_URL`, and triggers `CLOUDFLARE_DEPLOY_HOOK_URL` when provisioned. Without the hook it logs a skip; the optional GitHub Pages dispatch requires `refs/heads/main`, `ENABLE_PAGES_DAILY_REFRESH=true`, and no Cloudflare hook. Verify `dist/events/index.html` and Home output.
 5. If a bad event was published, revert its source change through the owner-approved branch/PR flow and rerun tests and build.
 6. Do not silently change *His Touch* 2026 data (`DEC-04`) or remove either Wednesday overlapping programme (`DEC-05`) while resolving state issues.
 
@@ -147,7 +147,7 @@ The same AT29 test publishes an approved replacement (`v1 -> v2`), attempts an i
 
 ## 7. Post-incident verification checklist
 
-- [ ] `python3 -m pytest -q` passes all 48 tests.
+- [ ] `python3 -m pytest -q` passes all 79 tests.
 - [ ] `SITE_BASE_URL=<approved production URL> python3 build.py` passes.
 - [ ] `dist/` contains all eight page routes, `404.html`, `robots.txt`, `sitemap.xml`, CSS, JS, and assets.
 - [ ] `dist/sitemap.xml` and `dist/robots.txt` use approved base URL; canonical links correct on all eight pages.

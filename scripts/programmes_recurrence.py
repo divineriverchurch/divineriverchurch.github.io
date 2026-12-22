@@ -26,6 +26,13 @@ WEEKDAYS = [
 ]
 WEEKDAY_INDEX = {name.lower(): idx for idx, name in enumerate(WEEKDAYS)}
 SUPPORTED_RECURRENCE_TYPES = {"weekly", "monthly_last_weekday"}
+VISIBILITY_MODES = {"day_of"}
+
+# DEC-05: the owner-approved 00:00-to-00:00 window intentionally hides the
+# overnight prayer card four hours before the 20:00-04:00 session ends.
+# Changing visible_until_next_day to "04:00" would cover the full session.
+DEFAULT_VISIBLE_FROM = "00:00"
+DEFAULT_VISIBLE_UNTIL_NEXT_DAY = "00:00"
 
 
 class RecurrenceError(ValueError):
@@ -139,11 +146,41 @@ def _parse_recurrence(programme: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _parse_visibility(programme: dict[str, Any]) -> dict[str, Any] | None:
+    visibility = programme.get("visibility")
+    if visibility is None:
+        return None
+    if not isinstance(visibility, dict):
+        raise RecurrenceError("Programme visibility must be an object")
+    mode = visibility.get("mode", "day_of")
+    if mode not in VISIBILITY_MODES:
+        raise RecurrenceError(f"Unsupported visibility mode: {mode!r}")
+    return {
+        "mode": mode,
+        "visible_from": _parse_hhmm(
+            visibility.get("visible_from", DEFAULT_VISIBLE_FROM),
+            "visibility.visible_from",
+        ),
+        "visible_until_next_day": _parse_hhmm(
+            visibility.get(
+                "visible_until_next_day",
+                DEFAULT_VISIBLE_UNTIL_NEXT_DAY,
+            ),
+            "visibility.visible_until_next_day",
+        ),
+    }
+
+
 def validate_programme_recurrence(programme: dict[str, Any]) -> None:
     """Validate a programme's recurrence block and exception overrides."""
     if not programme.get("recurrence"):
+        if programme.get("visibility"):
+            raise RecurrenceError(
+                "Programme visibility requires a recurrence definition"
+            )
         return
     parsed = _parse_recurrence(programme)
+    _parse_visibility(programme)
     exceptions = programme.get("exceptions", [])
     if exceptions is None:
         exceptions = []
@@ -293,6 +330,76 @@ def _last_weekday_of_month(year: int, month: int, weekday_index: int) -> date:
     return candidate - timedelta(days=offset)
 
 
+def _is_occurrence_date(day: date, parsed: dict[str, Any]) -> bool:
+    if parsed["type"] == "weekly":
+        return day.weekday() == parsed["weekday_index"]
+    return day == _last_weekday_of_month(
+        day.year,
+        day.month,
+        parsed["weekday_index"],
+    )
+
+
+def _visibility_anchor(
+    now: datetime,
+    visible_from: time,
+    visible_until_next_day: time,
+) -> date | None:
+    now_time = now.timetz().replace(tzinfo=None)
+    if visible_from == visible_until_next_day:
+        if now_time >= visible_from:
+            return now.date()
+        return now.date() - timedelta(days=1)
+    if visible_until_next_day > visible_from:
+        if visible_from <= now_time < visible_until_next_day:
+            return now.date()
+        return None
+    if now_time >= visible_from:
+        return now.date()
+    if now_time < visible_until_next_day:
+        return now.date() - timedelta(days=1)
+    return None
+
+
+def get_programme_visibility(
+    programme: dict[str, Any],
+    now: datetime | date | str | None = None,
+) -> dict[str, Any] | None:
+    """Return day-of visibility metadata for a gated programme."""
+    config = _parse_visibility(programme)
+    if config is None:
+        return None
+    parsed = _parse_recurrence(programme)
+    tz: ZoneInfo = parsed["timezone"]
+    now_dt = resolve_now(now, tz)
+    anchor = _visibility_anchor(
+        now_dt,
+        config["visible_from"],
+        config["visible_until_next_day"],
+    )
+    exceptions = _exceptions_by_date(programme, tz)
+    is_visible = bool(
+        anchor is not None
+        and _is_occurrence_date(anchor, parsed)
+        and anchor.isoformat() not in exceptions
+    )
+    return {
+        "mode": config["mode"],
+        "programme_id": programme.get("id"),
+        "recurrence_kind": parsed["type"],
+        "target_weekday": parsed["weekday"],
+        # JavaScript Date uses Sunday=0; Python weekday() uses Monday=0.
+        "target_weekday_index": (parsed["weekday_index"] + 1) % 7,
+        "timezone": getattr(tz, "key", str(tz)),
+        "visible_from": config["visible_from"].strftime("%H:%M"),
+        "visible_until_next_day": config[
+            "visible_until_next_day"
+        ].strftime("%H:%M"),
+        "exceptions": sorted(exceptions),
+        "is_visible_today": is_visible,
+    }
+
+
 def _iter_occurrences(
     programme: dict[str, Any],
     start_date: date,
@@ -416,18 +523,17 @@ def _end_weekday(parsed: dict[str, Any]) -> str:
 def describe_recurrence(programme: dict[str, Any]) -> str:
     """Return a human-readable description of a programme recurrence."""
     parsed = _parse_recurrence(programme)
-    tz_name = getattr(parsed["timezone"], "key", str(parsed["timezone"]))
     start_label = _format_time_12(parsed["start_time"])
     end_label = _format_time_12(parsed["end_time"])
     end_day = _end_weekday(parsed)
     if parsed["type"] == "weekly":
         return (
             f"Every {parsed['weekday']}, {start_label} to "
-            f"{end_day} {end_label} ({tz_name})"
+            f"{end_day} {end_label}"
         )
     return (
         f"Last {parsed['weekday']} of every month, {start_label} to "
-        f"{end_day} {end_label} ({tz_name})"
+        f"{end_day} {end_label}"
     )
 
 

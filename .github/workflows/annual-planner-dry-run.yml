@@ -1,0 +1,60 @@
+name: Annual Planner Dry Run
+
+on:
+  workflow_dispatch:
+    inputs:
+      input_path:
+        description: "Repository-relative CSV path to validate"
+        required: false
+        default: "src/data/events_2026.csv"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  dry-run:
+    name: Validate annual planner CSV (dry run only)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate input path
+        env:
+          INPUT_PATH: ${{ inputs.input_path }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+
+          root = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+          candidate = (root / os.environ["INPUT_PATH"]).resolve()
+
+          if candidate != root and root not in candidate.parents:
+              raise SystemExit(f"Input path escapes the workspace: {candidate}")
+          if not candidate.is_file():
+              raise SystemExit(f"Input CSV not found: {candidate}")
+
+          print(f"Validated input: {candidate}")
+          PY
+
+      - name: Run importer in dry-run mode
+        env:
+          INPUT_PATH: ${{ inputs.input_path }}
+        run: |
+          python scripts/import_annual_planner.py --dry-run --input "$INPUT_PATH"
+
+      - name: Upload validation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: annual-planner-dry-run-report
+          path: src/data/staging/import_report.json
+          if-no-files-found: error
+          retention-days: 14

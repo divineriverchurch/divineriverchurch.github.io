@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import re
+import shutil
+import subprocess
 import sys
 from datetime import date
 from pathlib import Path
@@ -20,8 +23,10 @@ from scripts.event_sessions import (
     validate_sessions,
 )
 from scripts.programmes_recurrence import (
+    describe_recurrence,
     detect_schedule_overlaps,
     generate_occurrences,
+    get_programme_visibility,
     next_occurrences,
 )
 
@@ -376,3 +381,193 @@ def test_AT15_inactive_programmes_absent_and_dec05_overlap_preserved():
         if programme.get("recurrence"):
             assert programme["recurrence_description"]
             assert len(programme["next_occurrences"]) == 3
+
+
+def _visible_at(programme_id, timestamp):
+    metadata = get_programme_visibility(
+        programme_by_id(programme_id),
+        timestamp,
+    )
+    return metadata["is_visible_today"]
+
+
+def test_WP3_overnight_prayers_follow_kampala_midnight_window():
+    assert _visible_at(
+        "wednesday-overnight-prayers",
+        "2026-12-21T12:00:00+03:00",
+    ) is False
+    assert _visible_at(
+        "wednesday-overnight-prayers",
+        "2026-12-22T23:59:59+03:00",
+    ) is False
+    assert _visible_at(
+        "wednesday-overnight-prayers",
+        "2026-12-23T00:00:00+03:00",
+    ) is True
+    assert _visible_at(
+        "wednesday-overnight-prayers",
+        "2026-12-23T23:59:59+03:00",
+    ) is True
+    assert _visible_at(
+        "wednesday-overnight-prayers",
+        "2026-12-24T00:00:00+03:00",
+    ) is False
+
+
+def test_WP3_last_friday_only_visible_on_last_friday():
+    assert _visible_at(
+        "last-friday-overnight-prayers",
+        "2026-12-18T12:00:00+03:00",
+    ) is False
+    assert _visible_at(
+        "last-friday-overnight-prayers",
+        "2026-12-25T00:00:00+03:00",
+    ) is True
+    assert _visible_at(
+        "last-friday-overnight-prayers",
+        "2026-12-25T23:59:59+03:00",
+    ) is True
+    assert _visible_at(
+        "last-friday-overnight-prayers",
+        "2026-12-26T00:00:00+03:00",
+    ) is False
+
+
+def test_WP3_exception_date_suppresses_visibility():
+    programme = dict(
+        programme_by_id("wednesday-overnight-prayers"),
+        exceptions=[{"date": "2026-12-23"}],
+    )
+    metadata = get_programme_visibility(
+        programme,
+        "2026-12-23T12:00:00+03:00",
+    )
+    assert metadata["is_visible_today"] is False
+
+
+def test_WP3_regular_programmes_are_not_gated():
+    for programme_id in (
+        "womens-fellowship",
+        "intercession",
+        "mid-week-services",
+        "bible-study",
+    ):
+        assert get_programme_visibility(
+            programme_by_id(programme_id),
+            "2026-12-23T12:00:00+03:00",
+        ) is None
+
+
+def _programme_article_tag(html, programme_id):
+    match = re.search(
+        r"<article[^>]*data-programme-id=\""
+        + re.escape(programme_id)
+        + r"\"[^>]*>",
+        html,
+        re.S,
+    )
+    assert match is not None
+    return match.group(0)
+
+
+def test_WP3_rendered_cards_reflect_build_time_visibility(monkeypatch):
+    monkeypatch.setenv("BUILD_NOW", "2026-12-22T12:00:00+03:00")
+    data = build.load_all_data()
+    build.validate_all_data(data)
+    context = build.prepare_context(data)
+    html = build.create_environment().get_template(
+        "programmes.html"
+    ).render(**context)
+
+    assert html.count("data-programme-visibility") == 2
+    assert "hidden" in _programme_article_tag(
+        html, "wednesday-overnight-prayers"
+    )
+    assert "hidden" in _programme_article_tag(
+        html, "last-friday-overnight-prayers"
+    )
+
+    monkeypatch.setenv("BUILD_NOW", "2026-12-23T12:00:00+03:00")
+    context = build.prepare_context(data)
+    html = build.create_environment().get_template(
+        "programmes.html"
+    ).render(**context)
+
+    assert "hidden" not in _programme_article_tag(
+        html, "wednesday-overnight-prayers"
+    )
+    assert "hidden" in _programme_article_tag(
+        html, "last-friday-overnight-prayers"
+    )
+
+
+def test_WP3_node_visibility_helper_matches_kampala_boundaries():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node.js is not available")
+
+    script = """
+const assert = require("node:assert/strict");
+const visibility = require(process.argv[1]);
+
+const weekly = {
+    recurrenceKind: "weekly",
+    targetWeekdayIndex: 3,
+    timeZone: "Africa/Kampala",
+    visibleFrom: "00:00",
+    visibleUntilNextDay: "00:00",
+    exceptions: []
+};
+const monthly = {
+    recurrenceKind: "monthly_last_weekday",
+    targetWeekdayIndex: 5,
+    timeZone: "Africa/Kampala",
+    visibleFrom: "00:00",
+    visibleUntilNextDay: "00:00",
+    exceptions: []
+};
+const visible = (iso, config) => visibility.isProgrammeVisible(
+    new Date(iso),
+    config
+);
+
+assert.equal(visible("2026-12-21T12:00:00+03:00", weekly), false);
+assert.equal(visible("2026-12-22T23:59:59+03:00", weekly), false);
+assert.equal(visible("2026-12-23T00:00:00+03:00", weekly), true);
+assert.equal(visible("2026-12-23T23:59:59+03:00", weekly), true);
+assert.equal(visible("2026-12-24T00:00:00+03:00", weekly), false);
+assert.equal(visible("2026-12-18T12:00:00+03:00", monthly), false);
+assert.equal(visible("2026-12-25T00:00:00+03:00", monthly), true);
+assert.equal(visible("2026-12-26T00:00:00+03:00", monthly), false);
+assert.equal(
+    visible(
+        "2026-12-23T12:00:00+03:00",
+        Object.assign({}, weekly, { exceptions: ["2026-12-23"] })
+    ),
+    false
+);
+assert.equal(
+    visibility.millisecondsUntilNextMidnight(
+        new Date("2026-12-23T23:59:59+03:00")
+    ),
+    1000
+);
+"""
+
+    subprocess.run(
+        [node, "-e", script, str(PROJECT_ROOT / "src/assets/js/main.js")],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+
+
+def test_WP7_programme_descriptions_omit_timezone_label():
+    for programme_id in (
+        "wednesday-overnight-prayers",
+        "last-friday-overnight-prayers",
+    ):
+        description = describe_recurrence(programme_by_id(programme_id))
+        assert "Africa/Kampala" not in description
+        assert "EAT" not in description

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+import re
 import sys
 from pathlib import Path
 
@@ -164,6 +166,194 @@ def test_AT19_missing_poster_and_recordings_have_no_broken_output():
     assert "No event poster has been published." in html
 
 
+def test_WP2_archive_disclosure_is_collapsed_and_omits_blank_fields():
+    context = build.prepare_context(live_data())
+    archived_event = dict(context["previous_events"][0])
+    archived_event.update(
+        {
+            "id": "archive-test-001",
+            "date": "2026-08-01",
+            "end_date": "2026-08-01",
+            "archive_year": "2026",
+            "display_date": "Saturday, 1 August 2026",
+            "display_end_date": "Saturday, 1 August 2026",
+            "summary": None,
+            "description": None,
+            "venue": None,
+            "venue_short": None,
+            "admission": None,
+            "featuring": None,
+            "day_label": None,
+            "next_session_label": None,
+            "display_time": None,
+            "videos": [],
+        }
+    )
+    context["archived_events"] = [archived_event]
+
+    environment = build.create_environment()
+    html = environment.get_template("events.html").render(**context)
+
+    details_tag = re.search(r'<details class="events-archive"[^>]*>', html)
+    assert details_tag is not None
+    assert "open" not in details_tag.group(0)
+
+    assert "View Earlier Events (Archive)" in html
+    assert re.search(r"1\s+event", html)
+    assert 'id="archive-test-001"' in html
+    assert 'id="archive-year-2026"' in html
+
+    archive_html = html[html.index('<details class="events-archive"'):]
+    assert "event-card--previous" in archive_html
+    assert "event-card__description" not in archive_html
+    assert "event-card__venue-short" not in archive_html
+    assert "event-card__admission" not in archive_html
+    assert "Details to follow" not in archive_html
+
+
+def test_WP2_archive_heading_absent_when_no_archived_events():
+    context = build.prepare_context(live_data())
+    context["archived_events"] = []
+
+    environment = build.create_environment()
+    html = environment.get_template("events.html").render(**context)
+
+    assert "events-archive" not in html
+
+
+def render_index(context):
+    environment = build.create_environment()
+    return environment.get_template("index.html").render(**context)
+
+
+def test_WP4_home_empty_state_prefers_home_message_with_policy_fallback():
+    context = build.prepare_context(live_data())
+    assert context["ongoing_events"] == []
+    assert context["upcoming_events"] == []
+
+    html = render_index(context)
+    assert "Upcoming events will appear here when they are published." in html
+
+    context["home"]["events"]["empty_message"] = "   "
+    html = render_index(context)
+    assert "No upcoming events have been published" in html
+
+    context["home"]["events"].pop("empty_message")
+    html = render_index(context)
+    assert "No upcoming events have been published" in html
+
+
+def test_WP4_archive_recordings_and_blank_fields_render_cleanly(monkeypatch):
+    monkeypatch.setenv("BUILD_NOW", "2026-12-21T12:00:00+03:00")
+    data = live_data()
+    source_event = next(
+        event
+        for event in data["events"]["events"]
+        if event["id"] == HIS_TOUCH_ID
+    )
+
+    def archived_clone(event_id, event_date):
+        event = copy.deepcopy(source_event)
+        event.update(
+            {
+                "id": event_id,
+                "title": event_id,
+                "date": event_date,
+                "end_date": event_date,
+                "display_date": event_date,
+            }
+        )
+        return event
+
+    with_videos = archived_clone("archived-videos", "2026-08-01")
+    without_videos = archived_clone("archived-no-videos", "2026-07-01")
+    data["events"]["events"].extend([with_videos, without_videos])
+    data["event_videos"]["videos"] = [
+        {
+            "event_id": "archived-videos",
+            "title": "Recording A",
+            "url": "https://www.youtube.com/watch?v=aaaaaaaaaaa",
+            "video_id": "aaaaaaaaaaa",
+            "published": True,
+        },
+        {
+            "event_id": "archived-videos",
+            "title": "Recording B",
+            "url": "https://youtu.be/bbbbbbbbbbb",
+            "video_id": "bbbbbbbbbbb",
+            "published": True,
+        },
+        {
+            "event_id": "archived-videos",
+            "title": "Unpublished Recording",
+            "url": "https://www.youtube.com/watch?v=ccccccccccc",
+            "video_id": "ccccccccccc",
+            "published": False,
+        },
+    ]
+    build.validate_all_data(data)
+
+    context = build.prepare_context(data)
+    assert [event["id"] for event in context["previous_events"]] == [
+        HIS_TOUCH_ID
+    ]
+    assert [event["id"] for event in context["archived_events"]] == [
+        "archived-videos",
+        "archived-no-videos",
+    ]
+
+    for archived_event in context["archived_events"]:
+        archived_event.update(
+            {
+                "display_time": None,
+                "summary": None,
+                "description": None,
+                "venue": None,
+                "venue_short": None,
+                "admission": None,
+                "featuring": None,
+                "external_links": None,
+            }
+        )
+
+    environment = build.create_environment()
+    html = environment.get_template("events.html").render(**context)
+
+    archive_start = html.index('<details class="events-archive"')
+    archive_html = html[archive_start:]
+    carousel_html = html[
+        html.index('id="previous-events-track"'):
+        archive_start
+    ]
+
+    assert HIS_TOUCH_ID in carousel_html
+    assert "archived-videos" not in carousel_html
+    assert "archived-no-videos" not in carousel_html
+
+    assert 'id="archived-videos"' in archive_html
+    assert 'id="archived-no-videos"' in archive_html
+    assert 'id="event-details-archived-videos"' in archive_html
+    assert 'id="event-details-archived-no-videos"' in archive_html
+
+    assert archive_html.count("event-card__video-item") == 2
+    assert "event-recordings-archived-videos" in archive_html
+    assert "event-recordings-archived-no-videos" not in archive_html
+    assert "ccccccccccc" not in html
+
+    assert "Details to follow" not in archive_html
+    assert "event-card__description" not in archive_html
+    assert "event-card__venue-short" not in archive_html
+    assert "event-card__admission" not in archive_html
+
+    element_ids = re.findall(r'\sid="([^"]+)"', html)
+    duplicates = [
+        element_id
+        for element_id in set(element_ids)
+        if element_ids.count(element_id) > 1
+    ]
+    assert len(element_ids) == len(set(element_ids)), duplicates
+
+
 def test_REG01_event_collections_remain_unique_and_source_year_excluded():
     data = live_data()
     collections = build.compute_event_collections(
@@ -176,6 +366,7 @@ def test_REG01_event_collections_remain_unique_and_source_year_excluded():
         collections["ongoing"]
         + collections["upcoming"]
         + collections["previous"]
+        + collections["archived"]
     )
     ids = [event["id"] for event in all_events]
 
@@ -194,6 +385,7 @@ def test_REG02_prepare_context_preserves_programmes_and_event_context():
         "ongoing_events",
         "upcoming_events",
         "previous_events",
+        "archived_events",
         "event_policy",
         "build_now",
     ):

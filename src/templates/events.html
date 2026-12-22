@@ -813,6 +813,58 @@
 
         </div>
 
+
+        {% if archived_events %}
+
+        <details class="events-archive">
+
+            <summary class="events-archive__summary">
+
+                <span class="events-archive__title">
+                    View Earlier Events (Archive)
+                </span>
+
+                <span class="events-archive__count">
+                    {{ archived_events | length }}
+                    {{ "event" if archived_events | length == 1 else "events" }}
+                </span>
+
+            </summary>
+
+            <div class="events-archive__body">
+
+                {% for year, year_events in archived_events | groupby("archive_year") | reverse %}
+
+                <section
+                    class="events-archive__year"
+                    aria-labelledby="archive-year-{{ year }}"
+                >
+
+                    <h3
+                        class="events-archive__year-title"
+                        id="archive-year-{{ year }}"
+                    >
+                        {{ year }}
+                    </h3>
+
+                    <div class="events-grid">
+
+                        {% for event in year_events %}
+                        {{ event_card(event, "previous") }}
+                        {% endfor %}
+
+                    </div>
+
+                </section>
+
+                {% endfor %}
+
+            </div>
+
+        </details>
+
+        {% endif %}
+
     </div>
 
 </section>

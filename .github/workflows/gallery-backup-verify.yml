@@ -1,0 +1,214 @@
+name: Gallery Backup Verify
+
+on:
+  workflow_dispatch:
+    inputs:
+      manifest_path:
+        description: "Optional non-secret path to a backup.json or gallery manifest"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify gallery backup manifests and hashes
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify backups (read-only)
+        env:
+          MANIFEST_PATH: ${{ inputs.manifest_path }}
+          ADMIN_GALLERY_BACKUP_ROOT: ${{ secrets.ADMIN_GALLERY_BACKUP_ROOT }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import sys
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          def sha256(data):
+              return hashlib.sha256(data).hexdigest()
+
+          def manifest_sha256(manifest):
+              payload = {
+                  key: value
+                  for key, value in manifest.items()
+                  if key != "manifest_sha256"
+              }
+              encoded = json.dumps(
+                  payload,
+                  sort_keys=True,
+                  separators=(",", ":"),
+              ).encode("utf-8")
+              return sha256(encoded)
+
+          backup_root = os.environ.get(
+              "ADMIN_GALLERY_BACKUP_ROOT", ""
+          ).strip()
+          manifest_input = os.environ.get(
+              "MANIFEST_PATH", ""
+          ).strip()
+          report = {
+              "generated_at": datetime.now(timezone.utc).isoformat(),
+              "mode": "read_only_verification",
+              "private_backup_root": "configured" if backup_root else "absent",
+              "remote_access": "skipped" if not backup_root else "local_private_root",
+              "manifest_input": manifest_input or None,
+              "checked_manifests": [],
+              "checked_public_assets": 0,
+              "failures": [],
+              "notes": [],
+          }
+
+          if not backup_root:
+              report["notes"].append(
+                  "DEC-03: private gallery backup storage is not configured; "
+                  "live remote access skipped."
+              )
+
+          candidates = []
+          if manifest_input:
+              candidate = Path(manifest_input)
+              if not candidate.is_absolute():
+                  candidate = Path.cwd() / candidate
+              if candidate.is_file():
+                  candidates.append(candidate.resolve())
+              else:
+                  report["failures"].append(
+                      f"Manifest path was not found: {manifest_input}"
+                  )
+          elif backup_root and Path(backup_root).is_dir():
+              candidates = sorted(
+                  Path(backup_root).glob(
+                      "private/backups/*/*/backup.json"
+                  )
+              )
+              if not candidates:
+                  report["notes"].append(
+                      "No backup.json manifests were found under the configured root."
+                  )
+
+          for manifest_path in candidates:
+              entry = {
+                  "manifest": manifest_path.name,
+                  "files_checked": 0,
+                  "ok": True,
+              }
+              try:
+                  payload = json.loads(
+                      manifest_path.read_text(encoding="utf-8")
+                  )
+              except (OSError, json.JSONDecodeError) as exc:
+                  entry["ok"] = False
+                  report["failures"].append(
+                      f"Manifest unreadable: {manifest_path.name} ({exc})"
+                  )
+                  report["checked_manifests"].append(entry)
+                  continue
+
+              files = payload.get("files")
+              if isinstance(files, dict):
+                  files_root = manifest_path.parent / "files"
+                  for relative, info in sorted(files.items()):
+                      expected = (
+                          info.get("sha256")
+                          if isinstance(info, dict)
+                          else None
+                      )
+                      file_path = files_root / relative
+                      if not file_path.is_file():
+                          entry["ok"] = False
+                          report["failures"].append(
+                              f"Backup file missing: {relative}"
+                          )
+                          continue
+                      digest = sha256(file_path.read_bytes())
+                      entry["files_checked"] += 1
+                      if not expected or digest != expected:
+                          entry["ok"] = False
+                          report["failures"].append(
+                              f"Backup hash mismatch: {relative}"
+                          )
+              else:
+                  expected_manifest = payload.get("manifest_sha256")
+                  if (
+                      expected_manifest
+                      and manifest_sha256(payload) != expected_manifest
+                  ):
+                      entry["ok"] = False
+                      report["failures"].append(
+                          f"Manifest hash mismatch: {manifest_path.name}"
+                      )
+              report["checked_manifests"].append(entry)
+
+          if not backup_root and not manifest_input:
+              events_path = Path("src/data/events.json")
+              if events_path.is_file():
+                  events = json.loads(
+                      events_path.read_text(encoding="utf-8")
+                  ).get("events", [])
+                  for event in events:
+                      media = event.get("media") or {}
+                      paths = []
+                      if media.get("poster"):
+                          paths.append(media["poster"])
+                      for item in media.get("gallery") or []:
+                          if item.get("image"):
+                              paths.append(item["image"])
+                      for relative in paths:
+                          local_path = Path("src") / relative
+                          if not local_path.is_file():
+                              report["failures"].append(
+                                  f"Public event asset missing: {relative}"
+                              )
+                              continue
+                          report["checked_public_assets"] += 1
+
+          report_dir = (
+              Path(os.environ.get("RUNNER_TEMP") or ".")
+              / "gallery-backup-verify-report"
+          )
+          report_dir.mkdir(parents=True, exist_ok=True)
+          report_path = report_dir / "report.json"
+          report_path.write_text(
+              json.dumps(report, indent=2, sort_keys=True),
+              encoding="utf-8",
+          )
+
+          print(
+              "Checked manifests: "
+              f"{len(report['checked_manifests'])}; "
+              f"public assets: {report['checked_public_assets']}; "
+              f"failures: {len(report['failures'])}"
+          )
+          for note in report["notes"]:
+              print(f"NOTICE: {note}")
+          for failure in report["failures"]:
+              print(f"FAILURE: {failure}", file=sys.stderr)
+
+          if report["failures"]:
+              raise SystemExit(1)
+          PY
+
+      - name: Upload verification report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gallery-backup-verify-report
+          path: ${{ runner.temp }}/gallery-backup-verify-report/report.json
+          if-no-files-found: error
+          retention-days: 14

@@ -64,12 +64,12 @@
 
     <link
         rel="stylesheet"
-        href="/assets/css/main.css"
+        href="{{ asset_url('css/main.css') }}"
     >
 
     <link
         rel="stylesheet"
-        href="/assets/css/responsive.css"
+        href="{{ asset_url('css/responsive.css') }}"
     >
 
     {% block head %}{% endblock %}
@@ -130,7 +130,7 @@
     </a>
 
     <script
-        src="/assets/js/main.js"
+        src="{{ asset_url('js/main.js') }}"
         defer
     ></script>
 

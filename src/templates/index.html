@@ -768,8 +768,23 @@
 
         <div class="home-empty-state">
 
+            {% set policy_empty_message =
+                event_policy.lifecycle.empty_state_message
+                if event_policy
+                and event_policy.lifecycle
+                and event_policy.lifecycle.empty_state_message
+                else "No upcoming events have been published"
+            %}
+
+            {% set home_empty_message =
+                home.events.empty_message
+                if home.events.empty_message
+                and home.events.empty_message.strip()
+                else policy_empty_message
+            %}
+
             <p>
-                {{ event_policy.lifecycle.empty_state_message if event_policy and event_policy.lifecycle and event_policy.lifecycle.empty_state_message else "No upcoming events have been published" }}
+                {{ home_empty_message }}
             </p>
 
         </div>

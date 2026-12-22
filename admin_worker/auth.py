@@ -213,8 +213,14 @@ def guard_mock_auth(config: AdminConfig, environ: Mapping[str, str] | None = Non
     env = _mock_environment(environ)
     if config.environment not in {"local", "test"}:
         raise MockAuthForbidden("Mock authentication is restricted to local testing.")
-    if env.get("ADMIN_ENV", "").strip().lower() in PRODUCTION_ENVIRONMENTS:
-        raise MockAuthForbidden("Mock authentication is restricted to local testing.")
+    for name in ("ADMIN_ENV", "ENV", "APP_ENV"):
+        value = env.get(name, "").strip().lower()
+        if value in PRODUCTION_ENVIRONMENTS:
+            raise MockAuthForbidden("Mock authentication is restricted to local testing.")
+    if env.get("ADMIN_ENV", "").strip().lower() not in {"local", "test"}:
+        raise MockAuthForbidden(
+            "Mock authentication requires an explicit ADMIN_ENV of 'local' or 'test'."
+        )
     for marker in CLOUDFLARE_MARKERS:
         if env.get(marker):
             raise MockAuthForbidden("Mock authentication is not allowed in Cloudflare environments.")

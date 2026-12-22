@@ -61,7 +61,7 @@
 
                 {% if day_programmes %}
 
-                <section class="programme-day">
+                <section class="programme-day" data-programme-day>
 
                     <div class="programme-day__header">
 
@@ -76,7 +76,23 @@
 
                         {% for programme in day_programmes %}
 
-                        <article class="programme-card">
+                        <article
+                            class="programme-card"
+                            {% if programme.visibility %}
+                            data-programme-visibility
+                            data-programme-id="{{ programme.visibility.programme_id }}"
+                            data-recurrence-kind="{{ programme.visibility.recurrence_kind }}"
+                            data-target-weekday="{{ programme.visibility.target_weekday_index }}"
+                            data-timezone="{{ programme.visibility.timezone }}"
+                            data-visible-from="{{ programme.visibility.visible_from }}"
+                            data-visible-until-next-day="{{ programme.visibility.visible_until_next_day }}"
+                            data-exceptions='{{ programme.visibility.exceptions | tojson }}'
+                            data-visible-today="{{ 'true' if programme.visibility.is_visible_today else 'false' }}"
+                            {% if not programme.visibility.is_visible_today %}
+                            hidden
+                            {% endif %}
+                            {% endif %}
+                        >
 
                             <div class="programme-card__content">
 

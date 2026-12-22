@@ -1,8 +1,11 @@
 {
   "default_publish_lead_months": 2,
-  "archive_look_back_months": null,
+  "archive_look_back_months": 3,
   "decisions": {
-    "DEC-01": "Exact public archive look-back window - pending configuration",
+    "DEC-01": {
+      "decision": "Keep all completed events published; show the past 3 months by default with an expandable archive for older events.",
+      "archive_look_back_months": 3
+    },
     "DEC-02": "Official 2027 calendar - not yet supplied",
     "DEC-03": "Cloudflare Access staff emails, GitHub App permissions, private backup storage - not yet configured",
     "DEC-04": "*His Touch 2026* date/time discrepancy - do not silently alter",

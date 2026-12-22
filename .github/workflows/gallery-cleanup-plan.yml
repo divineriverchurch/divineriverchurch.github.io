@@ -1,0 +1,166 @@
+name: Gallery Cleanup Plan
+
+on:
+  workflow_dispatch:
+    inputs:
+      approval_ticket:
+        description: "Tracking label for this dry-run retention review"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Plan gallery 90-day retention review (dry run)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build cleanup eligibility plan (no deletion)
+        env:
+          APPROVAL_TICKET: ${{ inputs.approval_ticket }}
+          ADMIN_GALLERY_BACKUP_ROOT: ${{ secrets.ADMIN_GALLERY_BACKUP_ROOT }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          RETENTION_DAYS = 90
+
+          ticket = os.environ.get("APPROVAL_TICKET", "").strip()
+          if not ticket:
+              raise SystemExit("approval_ticket is required.")
+
+          backup_root = os.environ.get(
+              "ADMIN_GALLERY_BACKUP_ROOT", ""
+          ).strip()
+          now = datetime.now(timezone.utc)
+          plan = {
+              "generated_at": now.isoformat(),
+              "approval_ticket": ticket,
+              "mode": "dry_run_plan_only",
+              "retention_days": RETENTION_DAYS,
+              "private_backup_root": "configured" if backup_root else "absent",
+              "candidates": [],
+              "blocked": [],
+              "notes": [],
+          }
+
+          if not backup_root:
+              plan["notes"].append(
+                  "DEC-03: private gallery backup storage is not configured; "
+                  "no live retention review was possible."
+              )
+          elif not Path(backup_root).is_dir():
+              plan["notes"].append(
+                  "DEC-03: configured private backup root is not readable "
+                  "from this runner; no live retention review was possible."
+              )
+          else:
+              for manifest_path in sorted(
+                  Path(backup_root).glob(
+                      "private/backups/*/*/backup.json"
+                  )
+              ):
+                  try:
+                      payload = json.loads(
+                          manifest_path.read_text(encoding="utf-8")
+                      )
+                      created_at = datetime.fromisoformat(
+                          str(payload["created_at"]).replace("Z", "+00:00")
+                      ).astimezone(timezone.utc)
+                  except (OSError, KeyError, ValueError, json.JSONDecodeError):
+                      plan["blocked"].append(
+                          {"backup": manifest_path.parent.name, "reason": "unreadable_manifest"}
+                      )
+                      continue
+
+                  event_id = manifest_path.parents[2].name
+                  version_id = payload.get("version_id")
+                  state_path = (
+                      Path(backup_root)
+                      / "events"
+                      / event_id
+                      / "state.json"
+                  )
+                  active_versions = set()
+                  if state_path.is_file():
+                      try:
+                          state = json.loads(
+                              state_path.read_text(encoding="utf-8")
+                          )
+                          active_versions = {
+                              state.get("active_version"),
+                              state.get("rollback_version"),
+                          }
+                      except (OSError, json.JSONDecodeError):
+                          pass
+
+                  age_days = max(
+                      0,
+                      int((now - created_at).total_seconds() // 86400),
+                  )
+                  row = {
+                      "backup": manifest_path.parent.name,
+                      "event_id": event_id,
+                      "version_id": version_id,
+                      "age_days": age_days,
+                      "retention_met": age_days >= RETENTION_DAYS,
+                  }
+                  if version_id in active_versions:
+                      plan["blocked"].append(
+                          {**row, "reason": "active_or_pending_rollback_version"}
+                      )
+                  elif age_days < RETENTION_DAYS:
+                      plan["blocked"].append(
+                          {**row, "reason": "retention_not_met"}
+                      )
+                  else:
+                      plan["candidates"].append(row)
+
+          plan["notes"].append(
+              "Real cleanup requires DEC-03 provisioning, verified backups, "
+              "and an independent second approval through the admin app."
+          )
+
+          report_dir = (
+              Path(os.environ.get("RUNNER_TEMP") or ".")
+              / "gallery-cleanup-plan"
+          )
+          report_dir.mkdir(parents=True, exist_ok=True)
+          report_path = report_dir / "plan.json"
+          report_path.write_text(
+              json.dumps(plan, indent=2, sort_keys=True),
+              encoding="utf-8",
+          )
+
+          print(
+              f"Retention plan for ticket {ticket}: "
+              f"eligible {len(plan['candidates'])}, "
+              f"blocked {len(plan['blocked'])}."
+          )
+          for note in plan["notes"]:
+              print(f"NOTICE: {note}")
+          print("No files or backups were deleted.")
+          PY
+
+      - name: Upload cleanup plan
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gallery-cleanup-plan
+          path: ${{ runner.temp }}/gallery-cleanup-plan/plan.json
+          if-no-files-found: error
+          retention-days: 14

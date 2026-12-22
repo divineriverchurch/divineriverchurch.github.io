@@ -2,45 +2,80 @@ name: Event Lifecycle Refresh
 
 on:
   schedule:
-    # Trigger daily at 00:00 UTC (03:00 Africa/Kampala)
+    # Daily at 00:00 UTC (03:00 Africa/Kampala)
     - cron: "0 0 * * *"
   workflow_dispatch:
-    # Manual refresh trigger
+
+env:
+  CLOUDFLARE_DEPLOY_HOOK_URL: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK_URL }}
+  ENABLE_PAGES_DAILY_REFRESH: ${{ vars.ENABLE_PAGES_DAILY_REFRESH }}
 
 jobs:
   refresh-events:
-    name: Refresh Event Lifecycle
+    name: Rebuild date-stamped event lifecycle
     runs-on: ubuntu-latest
-    concurrency:
-      group: event-lifecycle-${{ github.workflow }}
-      cancel-in-progress: true
+
     permissions:
-      # Required for Cloudflare Pages deploy hook access
       contents: read
+      # Required only for the optional deploy-pages.yml dispatch fallback.
+      actions: write
+
     steps:
-      - name: Cancel any running workflow
-        if: github.run_id != 0
-        run: |
-          echo "Previous run managed by concurrency group"
+      - name: Checkout repository
+        uses: actions/checkout@v6
 
-      - name: Check for pending changes
-        id: check-changes
-        run: |
-          if git diff --quiet -- . && git diff --quiet --staged -- .; then
-            echo "no_changes=true" >> $GITHUB_OUTPUT
-          else
-            echo "changes_detected=true" >> $GITHUB_OUTPUT
-          fi
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
 
-      - name: Conditional deploy if changes exist
-        if: steps.check-changes.outputs.changes_detected == 'true'
+      - name: Install dependencies
         run: |
-          curl -sX POST -H "Content-Type: application/json" \
-            -d '{"purge": true}' \
-            "${CLOUDFLARE_DEPLOY_HOOK_URL}"
-          echo "Deploy triggered via Cloudflare hook"
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
 
-      - name: No changes - skip deploy
-        if: steps.check-changes.outputs.no_changes == 'true'
+      - name: Build date-stamped lifecycle output
+        env:
+          SITE_BASE_URL: ${{ vars.SITE_BASE_URL || 'https://divineriverchurch.github.io' }}
+        run: python3 build.py
+
+      - name: Verify lifecycle pages
         run: |
-          echo "No changes detected; skipping deploy"
+          test -f dist/events/index.html
+          test -f dist/index.html
+
+      - name: Trigger Cloudflare Pages rebuild
+        if: env.CLOUDFLARE_DEPLOY_HOOK_URL != ''
+        run: |
+          curl \
+            --fail \
+            --silent \
+            --show-error \
+            --request POST \
+            "$CLOUDFLARE_DEPLOY_HOOK_URL"
+
+      - name: Cloudflare deploy hook not configured
+        if: env.CLOUDFLARE_DEPLOY_HOOK_URL == ''
+        run: |
+          echo "CLOUDFLARE_DEPLOY_HOOK_URL is not configured; skipping Cloudflare Pages rebuild (DEC-03 pending)."
+
+      - name: Dispatch GitHub Pages deployment fallback
+        if: >-
+          github.ref == 'refs/heads/main' &&
+          env.ENABLE_PAGES_DAILY_REFRESH == 'true' &&
+          env.CLOUDFLARE_DEPLOY_HOOK_URL == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run deploy-pages.yml \
+            --repo "$GITHUB_REPOSITORY" \
+            --ref main
+
+      - name: GitHub Pages fallback not enabled
+        if: >-
+          github.ref != 'refs/heads/main' ||
+          env.ENABLE_PAGES_DAILY_REFRESH != 'true' ||
+          env.CLOUDFLARE_DEPLOY_HOOK_URL != ''
+        run: |
+          echo "GitHub Pages daily refresh fallback not dispatched (requires refs/heads/main, ENABLE_PAGES_DAILY_REFRESH=true, and no Cloudflare hook)."
