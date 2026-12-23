@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       input_path:
-        description: "Repository-relative CSV path to validate"
+        description: "Repository-relative planner JSON or CSV path to validate"
         required: false
         default: "src/data/events_2026.csv"
         type: string
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   dry-run:
-    name: Validate annual planner CSV (dry run only)
+    name: Validate annual planner source (dry run only)
     runs-on: ubuntu-latest
 
     steps:
@@ -40,7 +40,7 @@ jobs:
           if candidate != root and root not in candidate.parents:
               raise SystemExit(f"Input path escapes the workspace: {candidate}")
           if not candidate.is_file():
-              raise SystemExit(f"Input CSV not found: {candidate}")
+              raise SystemExit(f"Input planner file not found: {candidate}")
 
           print(f"Validated input: {candidate}")
           PY
@@ -49,7 +49,15 @@ jobs:
         env:
           INPUT_PATH: ${{ inputs.input_path }}
         run: |
-          python scripts/import_annual_planner.py --dry-run --input "$INPUT_PATH"
+          python3 scripts/import_annual_planner.py --dry-run --input "$INPUT_PATH"
+
+      - name: Upload staged records
+        uses: actions/upload-artifact@v4
+        with:
+          name: annual-planner-staged-events
+          path: src/data/staging/events.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload validation report
         uses: actions/upload-artifact@v4

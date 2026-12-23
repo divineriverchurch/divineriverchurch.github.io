@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -17,6 +17,55 @@ from scripts.event_sessions import (
 PROJECT_ROOT = Path(".").resolve()
 DATA_DIR = PROJECT_ROOT / "src" / "data"
 EVENT_POLICY_PATH = DATA_DIR / "event_policy.json"
+
+# SHA-256 fingerprints of the committed 2026 planner fixtures. Fixture
+# detection is by content, not filename, so a renamed or copied file stays
+# blocked from publication.
+KNOWN_FIXTURE_SHA256 = frozenset(
+    {
+        "32d98ed8ccb3beaacad9d26adc4d18d693c3b1eafd2263af66c573a73f600003",
+        "6f2253c7c715bd9d82a4dda92a21e0f9636fe8c4acf85146fb4eff519b21f80d",
+    }
+)
+FIXTURE_SOURCE_REF_PREFIXES = ("events_2026_",)
+DISALLOWED_STATES = frozenset(
+    {
+        "draft",
+        "pending_review",
+        "rejected",
+        "withheld",
+        "cancelled",
+        "canceled",
+        "postponed",
+        "test",
+    }
+)
+
+
+def _normalise_state(value: Any) -> str | None:
+    if value is None:
+        return None
+    normalised = "_".join(
+        str(value).strip().lower().replace("-", " ").split()
+    )
+    return normalised or None
+
+
+def is_test_fixture_event(event: dict[str, Any]) -> bool:
+    if event.get("is_test_fixture") is True or event.get("test") is True:
+        return True
+    digest = event.get("source_sha256")
+    if isinstance(digest, str) and digest.lower() in KNOWN_FIXTURE_SHA256:
+        return True
+    source_ref = str(event.get("source_ref") or "")
+    if any(source_ref.startswith(prefix) for prefix in FIXTURE_SOURCE_REF_PREFIXES):
+        return True
+    event_id = str(event.get("id") or "")
+    if event.get("source_year") and event_id.startswith(
+        ("test-event-", "test-fixture-")
+    ):
+        return True
+    return False
 
 
 def load_event_policy() -> dict[str, Any]:
@@ -92,29 +141,84 @@ def _resolve_build_datetime(build_now=None) -> datetime:
     return resolved.astimezone(ZoneInfo("Africa/Kampala"))
 
 
+def _event_bounds(event, tz):
+    """Return (start, end_exclusive, has_explicit_times) in local time."""
+    event_date_str = event.get("date")
+    end_date_str = event.get("end_date") or event_date_str
+    try:
+        event_date = date.fromisoformat(event_date_str)
+        end_date = date.fromisoformat(end_date_str)
+    except (TypeError, ValueError):
+        return None, None, False
+    if end_date < event_date:
+        return None, None, False
+
+    sessions = event.get("sessions")
+    if isinstance(sessions, list) and sessions:
+        starts = []
+        ends = []
+        for session in sessions:
+            if not isinstance(session, dict):
+                continue
+            try:
+                if session.get("start_at"):
+                    starts.append(datetime.fromisoformat(str(session["start_at"]).replace("Z", "+00:00")).astimezone(tz))
+                if session.get("end_at"):
+                    ends.append(datetime.fromisoformat(str(session["end_at"]).replace("Z", "+00:00")).astimezone(tz))
+            except ValueError:
+                continue
+        if starts and ends:
+            return min(starts), max(ends), True
+
+    start_time = event.get("start_time")
+    end_time = event.get("end_time")
+    if start_time and end_time:
+        try:
+            start_clock = datetime.strptime(str(start_time), "%H:%M").time()
+            end_clock = datetime.strptime(str(end_time), "%H:%M").time()
+        except ValueError:
+            start_clock = end_clock = None
+        if start_clock and end_clock:
+            start_dt = datetime.combine(event_date, start_clock, tzinfo=tz)
+            end_dt = datetime.combine(end_date, end_clock, tzinfo=tz)
+            if end_dt <= start_dt:
+                end_dt = end_dt + timedelta(days=1)
+            return start_dt, end_dt, True
+
+    start_dt = datetime.combine(event_date, datetime.min.time(), tzinfo=tz)
+    end_dt = datetime.combine(end_date, datetime.min.time(), tzinfo=tz)
+    end_dt = end_dt + timedelta(days=1)
+    return start_dt, end_dt, False
+
+
 def compute_event_status(event, policy, build_now=None):
-    build_date = _resolve_build_date(build_now)
+    tz = ZoneInfo("Africa/Kampala")
+    build_dt = _resolve_build_datetime(build_now)
+    build_date = build_dt.date()
     lead_months = policy.get("default_publish_lead_months", 2)
     published = event.get("published", False)
-    editorial = event.get("editorial", "draft" if not published else "approved")
-    admin_state = event.get("admin_state", "scheduled" if published else "draft")
+
+    editorial = _normalise_state(event.get("editorial"))
+    if editorial is None:
+        editorial = "approved" if published is True else "draft"
+    admin_state = _normalise_state(event.get("admin_state"))
+    if admin_state is None:
+        admin_state = "scheduled" if published is True else "draft"
+    record_state = _normalise_state(event.get("status"))
+    if record_state in DISALLOWED_STATES:
+        editorial = record_state
+
     event_date_str = event.get("date")
-    end_date_str = event.get("end_date")
-    if event_date_str:
-        try:
-            event_date = date.fromisoformat(event_date_str)
-            end_date = date.fromisoformat(end_date_str) if end_date_str else event_date
-        except (ValueError, TypeError):
-            event_date = None
-            end_date = None
-    else:
+    try:
+        event_date = date.fromisoformat(event_date_str) if event_date_str else None
+    except (TypeError, ValueError):
         event_date = None
-        end_date = None
+
     per_event_publish_from = event.get("publish_from")
     if per_event_publish_from:
         try:
             publish_from = date.fromisoformat(per_event_publish_from)
-        except (ValueError, TypeError):
+        except (TypeError, ValueError):
             publish_from = None
     elif event_date is not None:
         year = event_date.year
@@ -130,44 +234,41 @@ def compute_event_status(event, policy, build_now=None):
     session_progress = None
     if has_sessions:
         validate_event_sessions(event)
-        session_progress = compute_session_progress(
-            event,
-            _resolve_build_datetime(build_now),
-        )
+        session_progress = compute_session_progress(event, build_dt)
 
-    if editorial in ("draft", "rejected") or admin_state in ("cancelled", "postponed"):
+    start_dt, end_dt, has_times = _event_bounds(event, tz)
+    is_fixture = is_test_fixture_event(event)
+    is_eligible = (
+        editorial == "approved"
+        and admin_state == "scheduled"
+        and not is_fixture
+        and start_dt is not None
+        and end_dt is not None
+    )
+
+    if not is_eligible:
+        temporal = "Excluded"
+    elif build_dt >= end_dt:
         temporal = "Previous"
-    elif has_sessions:
-        session_state = session_progress["state"]
-        if session_state == "after":
-            temporal = "Previous"
-        elif session_state in ("in_session", "between"):
-            temporal = "Ongoing"
-        elif publish_from and build_date < publish_from:
-            temporal = "Scheduled"
-        else:
-            temporal = "Upcoming"
-    elif not event_date:
-        temporal = "Previous"
-    elif end_date and end_date < build_date:
-        temporal = "Previous"
-    elif event_date < build_date <= end_date:
+    elif build_dt >= start_dt:
         temporal = "Ongoing"
     elif publish_from and build_date < publish_from:
         temporal = "Scheduled"
-    elif publish_from and build_date >= publish_from:
-        temporal = "Upcoming"
-    elif event_date < build_date <= end_date:
-        temporal = "Ongoing"
     else:
-        temporal = "Previous"
-    is_visible = editorial == "approved" and admin_state == "scheduled" and temporal in ("Upcoming", "Ongoing")
+        temporal = "Upcoming"
+
+    is_visible = is_eligible and temporal in ("Upcoming", "Ongoing")
     return {
         "editorial": editorial,
         "administrative": admin_state,
         "temporal": temporal,
         "publish_from": publish_from.isoformat() if publish_from else None,
         "is_visible_on_home": is_visible,
+        "is_public_eligible": is_eligible,
+        "is_test_fixture": is_fixture,
+        "start_at": start_dt.isoformat() if start_dt else None,
+        "end_at": end_dt.isoformat() if end_dt else None,
+        "has_explicit_times": has_times,
         "has_sessions": has_sessions,
         "day_label": session_progress.get("day_label") if session_progress else None,
         "next_session_label": (
@@ -229,11 +330,9 @@ def compute_event_collections(events, policy, build_now=None):
         "archived": [],
     }
     for event in events:
-        if event.get("source_year") == 2026:
-            continue
         enriched = enrich_event_for_display(event, policy, build_now)
         status = enriched["event_status"]
-        if status["editorial"] in ("draft", "rejected") or status["administrative"] in ("cancelled", "postponed"):
+        if not status["is_public_eligible"]:
             continue
         if status["temporal"] == "Upcoming":
             collections["upcoming"].append(enriched)
@@ -241,12 +340,11 @@ def compute_event_collections(events, policy, build_now=None):
             collections["ongoing"].append(enriched)
         elif status["temporal"] == "Previous":
             collections["previous"].append(enriched)
-    collections["upcoming"].sort(key=lambda e: e.get("date", "9999-12-31"))
-    collections["ongoing"].sort(key=lambda e: e.get("start_time", "23:59") if e.get("start_time") else "00:00")
-    collections["previous"].sort(
-        key=lambda e: e.get("end_date") or e.get("date") or "1970-01-01",
-        reverse=True,
-    )
+    start_key = lambda e: e["event_status"].get("start_at") or "9999-12-31"
+    end_key = lambda e: e["event_status"].get("end_at") or "1970-01-01"
+    collections["upcoming"].sort(key=start_key)
+    collections["ongoing"].sort(key=start_key)
+    collections["previous"].sort(key=end_key, reverse=True)
 
     if isinstance(look_back_months, int) and look_back_months > 0:
         cutoff = _subtract_calendar_months(
@@ -287,8 +385,9 @@ def render_build_data() -> dict:
         "events": _json.load(open("src/data/events.json", encoding="utf-8")),
         "testimonials": _json.load(open("src/data/testimonials.json", encoding="utf-8")),
     }
-    live_events = [e for e in all_data["events"]["events"] if e.get("source_year", 0) != 2026 or e.get("published")]
-    collections = compute_event_collections(live_events, policy, build_now)
+    collections = compute_event_collections(
+        all_data["events"]["events"], policy, build_now
+    )
     return {
         "site": all_data["site"],
         "home": all_data["home"],

@@ -129,7 +129,7 @@ def test_fixture_publish_to_production_is_rejected(monkeypatch):
     assert _production_digest() == before
 
 
-def test_fixture_publish_to_explicit_test_target_is_allowed(
+def test_fixture_publish_is_rejected_even_for_a_test_target(
     monkeypatch, tmp_path
 ):
     before = _production_digest()
@@ -147,9 +147,8 @@ def test_fixture_publish_to_explicit_test_target_is_allowed(
         "--confirm-approved",
     )
 
-    assert rc == 0
-    assert output.exists()
-    assert len(json.loads(output.read_text(encoding="utf-8"))["events"]) == 145
+    assert rc == 2
+    assert not output.exists()
     assert _production_digest() == before
 
 

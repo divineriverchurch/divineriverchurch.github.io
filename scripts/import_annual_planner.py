@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
+"""Stage and validate annual planner JSON/CSV without touching live events."""
 from __future__ import annotations
 
 import csv
 import hashlib
 import json
-import os
 import sys
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
+
+from scripts.event_lifecycle import KNOWN_FIXTURE_SHA256
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = PROJECT_ROOT / "src" / "data"
@@ -18,15 +20,28 @@ REPORT_PATH = STAGING_DIR / "import_report.json"
 STAGED_EVENTS_PATH = STAGING_DIR / "events.json"
 PRODUCTION_EVENTS_PATH = DATA_DIR / "events.json"
 FIXTURE_APPROVAL_BYPASS_REFS = {"test", "fixture", "2026"}
+KNOWN_FIELDS = {
+    "id", "title", "activity", "date", "end_date", "start_time", "end_time",
+    "venue", "venue_short", "summary", "description", "poster", "featuring",
+    "sessions", "videos", "admission", "published", "sort_order", "source_year",
+    "source_hash", "source_ref", "classification", "recurrence", "recurrence_type",
+    "parent_event_id", "session_of", "status", "editorial", "admin_state",
+}
+
+
+class PlannerImportError(ValueError):
+    pass
 
 
 def sha256_hash(data: str | bytes) -> str:
+    if isinstance(data, str):
+        data = data.encode("utf-8")
     return hashlib.sha256(data).hexdigest()
 
 
 def make_stable_id(record: dict[str, Any]) -> str:
     base = f"{record.get('date', '')}|{record.get('activity', '')}"
-    return sha256_hash(base.encode("utf-8"))[:16]
+    return sha256_hash(base)[:16]
 
 
 def validate_mandatory(record: dict[str, Any]) -> tuple[list[str], list[str]]:
@@ -46,15 +61,13 @@ def validate_mandatory(record: dict[str, Any]) -> tuple[list[str], list[str]]:
         except (ValueError, TypeError):
             missing.append("date")
             errors.append(f"date '{date_val}' is not valid ISO")
-        # Only check end_date < date when date is valid
         end_date_val = record.get("end_date")
         if not end_date_val:
             missing.append("end_date")
             errors.append("end_date is missing")
         else:
             try:
-                end_parsed = date.fromisoformat(end_date_val)
-                if end_parsed < date.fromisoformat(date_val):
+                if date.fromisoformat(end_date_val) < date.fromisoformat(date_val):
                     errors.append("end_date < date")
             except (ValueError, TypeError):
                 missing.append("end_date")
@@ -62,219 +75,293 @@ def validate_mandatory(record: dict[str, Any]) -> tuple[list[str], list[str]]:
     return missing, errors
 
 
-CSV_PATH = DATA_DIR / "events_2026.csv"
-STAGING_DIR = DATA_DIR / "staging"
-REPORT_PATH = STAGING_DIR / "import_report.json"
-STAGED_EVENTS_PATH = STAGING_DIR / "events.json"
+def _coerce_csv_value(value: str) -> Any:
+    if value == "":
+        return None
+    lowered = value.lower()
+    if lowered == "true":
+        return True
+    if lowered == "false":
+        return False
+    try:
+        return int(value)
+    except ValueError:
+        return value
 
 
-def import_from_csv(
+def _read_rows(source_path: Path, source_year: int | None):
+    raw = source_path.read_bytes()
+    digest = sha256_hash(raw)
+    declared_year = None
+    declared_count = None
+    if source_path.suffix.lower() == ".json":
+        payload = json.loads(raw.decode("utf-8"))
+        if isinstance(payload, dict):
+            rows = payload.get("events")
+            declared_year = payload.get("year")
+            declared_count = payload.get("count")
+        elif isinstance(payload, list):
+            rows = payload
+        else:
+            raise PlannerImportError("Planner JSON must be an object or an events array.")
+        if not isinstance(rows, list):
+            raise PlannerImportError("Planner JSON requires an 'events' array.")
+        rows = [dict(row) for row in rows if isinstance(row, dict)]
+    else:
+        with source_path.open(newline="", encoding="utf-8") as handle:
+            rows = [
+                {key: _coerce_csv_value(value or "") for key, value in row.items()}
+                for row in csv.DictReader(handle)
+            ]
+    if declared_year is not None:
+        try:
+            declared_year = int(declared_year)
+        except (TypeError, ValueError) as exc:
+            raise PlannerImportError("Declared planner year must be an integer.") from exc
+    if declared_count is not None:
+        try:
+            declared_count = int(declared_count)
+        except (TypeError, ValueError) as exc:
+            raise PlannerImportError("Declared planner count must be an integer.") from exc
+    year = declared_year or source_year
+    if year is None:
+        row_years = {row.get("source_year") for row in rows if row.get("source_year")}
+        if len(row_years) == 1:
+            year = int(next(iter(row_years)))
+    if year is None:
+        raise PlannerImportError(
+            "Planner year is unknown; pass --source-year explicitly."
+        )
+    if source_year is not None and declared_year is not None and source_year != declared_year:
+        raise PlannerImportError(
+            f"--source-year {source_year} disagrees with declared year {declared_year}."
+        )
+    return rows, year, declared_count, digest
+
+
+def import_from_source(
+    source_path: Path | str | None = None,
     dry_run: bool = True,
-    csv_path: Path | str | None = None,
+    source_year: int | None = None,
 ) -> dict[str, Any]:
-    source_path = Path(csv_path) if csv_path is not None else CSV_PATH
+    path = Path(source_path) if source_path is not None else CSV_PATH
+    if not path.is_file():
+        raise PlannerImportError(f"Planner source not found: {path}")
+    rows, year, declared_count, digest = _read_rows(path, source_year)
+    is_fixture = digest in KNOWN_FIXTURE_SHA256
 
-    if not source_path.exists():
-        print(f"ERROR: CSV not found: {source_path}", file=sys.stderr)
-        sys.exit(1)
-
-    with open(source_path, newline="", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        rows = list(reader)
-
-    total_rows = len(rows)
     valid: list[dict[str, Any]] = []
     missing_mandatory: list[tuple[int, list[str]]] = []
     invalid_dates: list[tuple[int, list[str]]] = []
+    unknown_fields: dict[str, list[str]] = {}
+    year_mismatches: list[dict[str, Any]] = []
     collisions: dict[str, list[int]] = {}
     source_hashes: dict[int, str] = {}
 
-    for idx, row in enumerate(rows):
-        record: dict[str, Any] = {}
-        for k, v in row.items():
-            if v == "":
-                record[k] = None
-            elif v.lower() == "true":
-                record[k] = True
-            elif v.lower() == "false":
-                record[k] = False
-            else:
-                try:
-                    record[k] = int(v)
-                except ValueError:
-                    try:
-                        record[k] = float(v)
-                    except ValueError:
-                        record[k] = v
-
-        source_hash = sha256_hash(json.dumps(record, sort_keys=True).encode("utf-8"))
-        source_hashes[idx] = source_hash
+    for index, raw_record in enumerate(rows):
+        record = dict(raw_record)
+        extra = sorted(set(record) - KNOWN_FIELDS)
+        if extra:
+            unknown_fields[f"row_{index + 1}"] = extra
+        source_hash = sha256_hash(json.dumps(record, sort_keys=True, default=str))
+        source_hashes[index] = source_hash
         record["source_hash"] = source_hash
-        record["source_year"] = 2026
-        record["source_ref"] = f"events_2026_row_{idx+1}"
+        record["source_year"] = year
+        record["source_file"] = path.name
+        record["source_ref"] = f"{path.stem}_row_{index + 1}"
+        record["source_sha256"] = digest
+        record["is_test_fixture"] = is_fixture
 
         missing, errors = validate_mandatory(record)
-
         if missing:
-            missing_mandatory.append((idx, missing))
+            missing_mandatory.append((index, missing))
             continue
-
         try:
-            date_val = date.fromisoformat(record["date"])
-            end_val = date.fromisoformat(record["end_date"])
-            if end_val < date_val:
-                invalid_dates.append((idx, errors))
+            start = date.fromisoformat(record["date"])
+            end = date.fromisoformat(record["end_date"])
+            if end < start:
+                invalid_dates.append((index, errors or ["end_date < date"]))
+                continue
+            if start.year not in {year, year + 1}:
+                year_mismatches.append(
+                    {"row": index + 1, "reason": "date outside declared planner year"}
+                )
+                continue
+            if end.year not in {year, year + 1}:
+                year_mismatches.append(
+                    {"row": index + 1, "reason": "end_date beyond year + 1"}
+                )
                 continue
         except (ValueError, TypeError):
-            invalid_dates.append((idx, errors))
+            invalid_dates.append((index, errors))
             continue
 
         stable_id = make_stable_id(record)
-
         if stable_id in collisions:
-            collisions[stable_id].append(idx)
+            collisions[stable_id].append(index)
         else:
-            collisions[stable_id] = [idx]
+            collisions[stable_id] = [index]
             record["id"] = stable_id
+            if record.get("parent_event_id") or record.get("session_of"):
+                classification = "session"
+            elif record.get("recurrence") or record.get("recurrence_type"):
+                classification = "recurring_programme"
+            else:
+                classification = "annual_event"
+            record["classification"] = classification
+            record["review_status"] = "draft"
+            record["editorial"] = "draft"
+            record["admin_state"] = "scheduled"
+            record["published"] = False
             valid.append(record)
 
-    result: dict[str, Any] = {
-        "source_path": str(source_path),
-        "source_sha256": sha256_hash(source_path.read_bytes()),
-        "total_rows": total_rows,
+    classifications: dict[str, int] = {}
+    for record in valid:
+        key = record["classification"]
+        classifications[key] = classifications.get(key, 0) + 1
+
+    return {
+        "source_path": str(path),
+        "source_format": path.suffix.lower().lstrip("."),
+        "source_sha256": digest,
+        "declared_year": year,
+        "source_year": year,
+        "declared_count": declared_count,
+        "actual_count": len(rows),
+        "count_mismatch": declared_count is not None and declared_count != len(rows),
+        "is_test_fixture": is_fixture,
+        "total_rows": len(rows),
         "valid": valid,
         "missing_mandatory": missing_mandatory,
         "invalid_dates": invalid_dates,
-        "collisions": {
-            sid: indices
-            for sid, indices in collisions.items()
-            if len(indices) > 1
-        },
+        "unknown_fields": unknown_fields,
+        "year_mismatches": year_mismatches,
+        "collisions": {key: value for key, value in collisions.items() if len(value) > 1},
+        "classification_counts": classifications,
         "source_hashes_count": len(source_hashes),
         "dry_run": dry_run,
     }
 
-    return result
+
+def import_from_csv(dry_run: bool = True, csv_path: Path | str | None = None) -> dict[str, Any]:
+    return import_from_source(csv_path, dry_run=dry_run)
 
 
 def print_classification_summary(result: dict[str, Any]) -> None:
-    print(f"\n=== Annual Planner Import Classification ===")
+    print("\n=== Annual Planner Import Classification ===")
+    print(f"Source:                 {result['source_path']}")
+    print(f"Source SHA-256:         {result['source_sha256']}")
+    print(f"Source year:            {result['source_year']}")
     print(f"Total rows read:        {result['total_rows']}")
     print(f"Valid events:           {len(result['valid'])}")
     print(f"Missing mandatory:      {len(result['missing_mandatory'])}")
     print(f"Invalid dates:          {len(result['invalid_dates'])}")
-
+    print(f"Year mismatches:        {len(result['year_mismatches'])}")
+    print(f"Unknown field rows:     {len(result['unknown_fields'])}")
+    if result["declared_count"] is not None:
+        print(f"Declared count:         {result['declared_count']}")
+    print(f"Count mismatch:         {result['count_mismatch']}")
+    print(f"Test fixture:           {result['is_test_fixture']}")
+    print(f"Classifications:        {result['classification_counts']}")
     collision_count = sum(len(indices) for indices in result["collisions"].values())
     print(f"Collisions (dup IDs):   {collision_count}")
-
-    if result["missing_mandatory"]:
-        print("\n--- Missing mandatory fields ---")
-        for idx, fields in result["missing_mandatory"][:10]:
-            print(f"  Row {idx+1}: {', '.join(fields)}")
-
-    if result["invalid_dates"]:
-        print("\n--- Invalid/bad dates ---")
-        for idx, errors in result["invalid_dates"][:10]:
-            print(f"  Row {idx+1}: {'; '.join(errors)}")
-
+    for label, rows in (("Missing mandatory", result["missing_mandatory"]), ("Invalid/bad dates", result["invalid_dates"])):
+        if rows:
+            print(f"\n--- {label} ---")
+            for index, fields in rows[:10]:
+                print(f"  Row {index + 1}: {', '.join(fields)}")
     if result["collisions"]:
         print("\n--- ID collisions (same date+activity) ---")
-        for sid, indices in list(result["collisions"].items())[:10]:
-            print(f"  ID '{sid}': rows {indices[:3]}{'...' if len(indices) > 3 else ''}")
-
-    print("\n=== DEC-04 FLAG: His Touch 2026 date conflict ===")
-    print("His Touch appears with multiple dates in source data.")
-    print("Do not silently alter — flag for review before publishing.")
+        for stable_id, indices in list(result["collisions"].items())[:10]:
+            print(f"  ID '{stable_id}': rows {indices[:3]}")
 
 
-def write_staged_report(result: dict[str, Any], staging_dir: Path) -> None:
-    staging_dir.mkdir(parents=True, exist_ok=True)
-    report_path = staging_dir / "import_report.json"
-    with open(report_path, "w", encoding="utf-8") as f:
-        json.dump(result, f, indent=2, ensure_ascii=False)
-    print(f"\nReport written to: {report_path}")
-
-
-def write_staged_events(result: dict[str, Any], staging_dir: Path) -> None:
-    staging_dir.mkdir(parents=True, exist_ok=True)
-    staged_events_path = staging_dir / "events.json"
-    with open(staged_events_path, "w", encoding="utf-8") as f:
-        json.dump({"events": result["valid"]}, f, indent=2, ensure_ascii=False)
-    print(f"Staged events written to: {staged_events_path}")
+def _write_json(path: Path, payload: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def validate_publish_request(
-    csv_path: Path | str,
+    source_path: Path | str,
     output_path: Path | str | None,
     approval_ref: str | None,
     confirm_approved: bool,
     result: dict[str, Any],
 ) -> list[str]:
     errors: list[str] = []
-    source_path = Path(csv_path).resolve()
-    is_2026_fixture = source_path == CSV_PATH.resolve()
-
     ref = (approval_ref or "").strip()
     if not ref:
-        errors.append(
-            "--approval-ref must be a non-empty owner approval reference."
-        )
-    elif is_2026_fixture and ref.lower() in FIXTURE_APPROVAL_BYPASS_REFS:
-        errors.append(
-            f"--approval-ref '{ref}' is a fixture bypass, not an owner approval."
-        )
-
+        errors.append("--approval-ref must be a non-empty owner approval reference.")
+    elif ref.lower() in FIXTURE_APPROVAL_BYPASS_REFS:
+        errors.append(f"--approval-ref '{ref}' is not an owner approval reference.")
     if not confirm_approved:
         errors.append("--confirm-approved is required after owner approval.")
-
     if output_path is None:
         errors.append("--output is required for --publish.")
-    else:
-        destination = Path(output_path).resolve()
-        if is_2026_fixture and destination == PRODUCTION_EVENTS_PATH.resolve():
-            errors.append(
-                "The 2026 planner fixture cannot be published to production "
-                f"{PRODUCTION_EVENTS_PATH}; supply an explicit fixture-test "
-                "output path."
-            )
-        if not destination.parent.exists():
-            errors.append(
-                f"Output directory does not exist: {destination.parent}"
-            )
-
-    collision_count = sum(
-        len(indices)
-        for indices in result.get("collisions", {}).values()
-    )
-    if collision_count:
-        errors.append(
-            f"Unresolved ID collisions ({collision_count} rows); resolve "
-            "before publishing."
-        )
-
-    if result.get("missing_mandatory") or result.get("invalid_dates"):
-        errors.append(
-            "Unverified rows are present (missing mandatory fields or invalid "
-            "dates); resolve before publishing."
-        )
-
+    elif not Path(output_path).parent.exists():
+        errors.append(f"Output directory does not exist: {Path(output_path).parent}")
+    if result.get("is_test_fixture"):
+        errors.append("Test fixtures are blocked from publication, even when renamed or copied.")
+    if result.get("collisions"):
+        errors.append("Unresolved ID collisions must be corrected before publishing.")
+    if result.get("missing_mandatory") or result.get("invalid_dates") or result.get("year_mismatches"):
+        errors.append("Unverified rows must be corrected before publishing.")
     return errors
+
+
+def _publish(result: dict[str, Any], output_path: Path, approval_ref: str) -> int:
+    output = Path(output_path)
+    if output.exists():
+        try:
+            existing = json.loads(output.read_text(encoding="utf-8")).get("events", [])
+        except (OSError, json.JSONDecodeError) as exc:
+            print(f"ERROR: Existing events file is unreadable: {exc}", file=sys.stderr)
+            return 1
+    else:
+        existing = []
+    by_id = {event.get("id"): event for event in existing if isinstance(event, dict)}
+    added = 0
+    for record in result["valid"]:
+        item = dict(record)
+        item.update(
+            {
+                "approval_ref": approval_ref,
+                "approved_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                "review_status": "approved",
+                "editorial": "approved",
+                "published": True,
+            }
+        )
+        current = by_id.get(item["id"])
+        if current is not None:
+            if current.get("source_sha256") != item["source_sha256"]:
+                print(f"ERROR: ID conflict for {item['id']}; no data written.", file=sys.stderr)
+                return 1
+            continue
+        existing.append(item)
+        by_id[item["id"]] = item
+        added += 1
+    _write_json(output, {"events": existing})
+    print(f"Published {added} reviewed events to: {output}")
+    return 0
 
 
 def main() -> int:
     args = sys.argv[1:]
-
     publish = False
     dry_run_requested = False
     input_path: str | None = None
     output_path: str | None = None
+    staged_output: str | None = None
+    report_output: str | None = None
     approval_ref: str | None = None
     confirm_approved = False
+    source_year: int | None = None
 
     i = 0
     while i < len(args):
         arg = args[i]
-        if arg in ("--input", "--output", "--approval-ref"):
+        if arg in ("--input", "--output", "--staged-output", "--report-output", "--approval-ref", "--source-year"):
             if i + 1 >= len(args) or not args[i + 1].strip():
                 print(f"ERROR: {arg} requires a value.", file=sys.stderr)
                 return 2
@@ -283,8 +370,18 @@ def main() -> int:
                 input_path = value
             elif arg == "--output":
                 output_path = value
-            else:
+            elif arg == "--staged-output":
+                staged_output = value
+            elif arg == "--report-output":
+                report_output = value
+            elif arg == "--approval-ref":
                 approval_ref = value
+            else:
+                try:
+                    source_year = int(value)
+                except ValueError:
+                    print("ERROR: --source-year must be an integer.", file=sys.stderr)
+                    return 2
             i += 2
             continue
         if arg == "--dry-run":
@@ -302,39 +399,31 @@ def main() -> int:
         i += 1
 
     if publish and dry_run_requested:
-        print(
-            "ERROR: --publish and --dry-run cannot be combined.",
-            file=sys.stderr,
-        )
+        print("ERROR: --publish and --dry-run cannot be combined.", file=sys.stderr)
+        return 2
+
+    try:
+        result = import_from_source(input_path, dry_run=not publish, source_year=source_year)
+    except (PlannerImportError, json.JSONDecodeError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
         return 2
 
     if publish:
-        result = import_from_csv(dry_run=False, csv_path=input_path)
         errors = validate_publish_request(
-            input_path or CSV_PATH,
-            output_path,
-            approval_ref,
-            confirm_approved,
-            result,
+            input_path or CSV_PATH, output_path, approval_ref, confirm_approved, result
         )
         if errors:
             for error in errors:
                 print(f"ERROR: {error}", file=sys.stderr)
             print("Publish rejected. No files were written.", file=sys.stderr)
             return 2
+        return _publish(result, Path(output_path), approval_ref.strip())
 
-        destination = Path(output_path)
-        events_data = {"events": result["valid"]}
-        with open(destination, "w", encoding="utf-8") as f:
-            json.dump(events_data, f, indent=2, ensure_ascii=False)
-
-        print(
-            f"Published {len(result['valid'])} events to: {destination}"
-        )
-        return 0
-
-    result = import_from_csv(dry_run=True, csv_path=input_path)
     print_classification_summary(result)
-    write_staged_report(result, STAGING_DIR)
-    print(f"\nDry-run complete. No files modified beyond staging report.")
+    _write_json(Path(report_output) if report_output else STAGING_DIR / "import_report.json", result)
+    _write_json(
+        Path(staged_output) if staged_output else STAGING_DIR / "events.json",
+        {"events": result["valid"]},
+    )
+    print("\nDry-run complete. Live events.json was not modified.")
     return 0
