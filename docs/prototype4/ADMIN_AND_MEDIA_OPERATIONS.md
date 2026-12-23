@@ -45,9 +45,12 @@ Put `admin_worker.wsgi:application` behind Cloudflare Access and require Access 
 | `ADMIN_CSRF_SECRET` | Long random secret, minimum 16 characters |
 | `ADMIN_ALLOWED_ORIGIN` | `https://REPLACE_WITH_ADMIN_ORIGIN` |
 | `ADMIN_GITHUB_REPOSITORY` | `REPLACE_WITH_OWNER/REPOSITORY` |
-| `ADMIN_BASE_BRANCH` | Non-`main` integration branch (`joels-branch`); `github_app.py` rejects `main`/`master` |
+| `ADMIN_BASE_BRANCH` | Reviewed PR target. `main` is allowed only for approved public updates with `draft=True` and an opaque non-`main` head; direct pushes and `head=main` are rejected |
 | `ADMIN_SOURCE_REVISION` | Server-provided commit SHA (fallback `GITHUB_SHA` / `CF_PAGES_COMMIT_SHA`) |
 | `ADMIN_AUDIT_PATH` | `REPLACE_WITH_PRIVATE_AUDIT_LOG_PATH` |
+| `ADMIN_DATA_DIR` | Private SQLite and media directory, default `admin_data/` (gitignored) |
+| `ADMIN_DB_PATH` | Optional explicit SQLite file path |
+| `ADMIN_PRIVATE_MEDIA_DIR` | Optional private upload directory inside the data dir |
 | `ADMIN_GALLERY_BACKUP_ROOT` | `REPLACE_WITH_PRIVATE_GALLERY_BACKUP_ROOT` (alias `ADMIN_GALLERY_STORAGE_ROOT`) |
 | `ADMIN_GALLERY_CLEANUP_DAYS` | `90` or greater; defaults to `90` and is clamped to minimum `90` |
 | `ADMIN_GALLERY_MAX_FILE_BYTES` | `10485760` default |
@@ -82,7 +85,7 @@ Both skip private storage when `DEC-03` is not provisioned and upload report art
 1. Editor/administrator/developer/automation submits a draft via `POST /admin/drafts`.
 2. Approver/administrator requests preview via `POST /admin/preview` and reviews the proposed change.
 3. Approver/administrator approves via `POST /admin/approve`; self-approval is rejected and approval metadata is server-derived.
-4. Approved content is sent through the GitHub App adapter as a draft pull request against the configured base branch (`joels-branch`). The adapter creates `admin/<draft_id>` and never commits directly to `main`. Because `main`/`master` are rejected as `base_branch`, a non-`main` staging/integration branch is required unless the owner explicitly approves a draft-PR-only `main` base.
+4. Approved content is sent through the GitHub App adapter as a reviewed draft pull request. `main` is allowed only as `base` for independently approved public updates; `head` is the opaque `approved-update/<request_id>` branch, `draft=True`, and auto-merge is never used. Direct commits or pushes to `main`/`master`, and `head=main`, are rejected.
 5. Review the draft PR, allow CI/tests to pass, then merge through the normal owner-approved workflow.
 6. Code, template, or script drafts require `modify_code` permission (administrator or developer) even if submitted by another role.
 
@@ -137,6 +140,26 @@ python3 -c "from wsgiref.simple_server import make_server; from admin_worker.wsg
 ```
 
 For gallery operations also set `ADMIN_GALLERY_BACKUP_ROOT` to a private local directory. Local mock sessions use `POST /admin/session` with `X-Mock-Email: you@example.test`.
+
+## Private vs public data flow
+
+```text
+Private plane
+  Cloudflare Access JWT -> admin_worker (JWT + RBAC + CSRF)
+      -> SQLite drafts/approvals/cleanup (ADMIN_DATA_DIR)
+      -> private upload media (ADMIN_DATA_DIR/media or ADMIN_GALLERY_BACKUP_ROOT)
+      -> append-only hash-chained audit log (ADMIN_AUDIT_PATH)
+
+Reviewed PR handoff
+  independent approval of exact revision
+      -> opaque request ID + allow-listed public fields/files only
+      -> draft PR (base=main allowed, head=approved-update/<opaque>, draft=True)
+
+Public plane
+  GitHub repository -> CI -> Pages static build dist/
+```
+
+Private draft bodies, approval notes, staff emails, private paths, tokens, and raw audit entries never enter the PR payload or `dist/`. See `docs/admin-mvp.md` for local setup.
 
 ## Staff access revocation procedure
 

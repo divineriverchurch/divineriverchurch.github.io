@@ -19,6 +19,15 @@ dist/
 .env.*
 !.env.example
 
+# Private admin data
+admin_data/
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+admin_worker/media/
+
 # Operating system
 .DS_Store
 Thumbs.db

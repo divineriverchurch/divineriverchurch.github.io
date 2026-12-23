@@ -14,11 +14,63 @@ import jwt
 EMAIL_PATTERN = re.compile(
     r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
 )
-PROTECTED_BASE_BRANCHES = frozenset({"main", "master"})
+PROTECTED_BRANCHES = frozenset({"main", "master"})
+PUBLIC_FIELDS = frozenset(
+    {"event_id", "title", "change_type", "details", "video_links", "media_requests"}
+)
+PRIVATE_FIELD_NAMES = frozenset(
+    {
+        "actor", "approved_at", "approved_by", "approval_status",
+        "approved_content_sha256", "approved_revision", "audit", "created_by",
+        "created_by_role", "email", "notes", "private_notes", "review_notes",
+        "source_revision", "token", "secret", "key",
+    }
+)
+APPROVAL_METADATA = frozenset(
+    {
+        "approved_at", "approved_by", "approved_by_role", "approval_status",
+        "approved_content_sha256", "approved_revision", "status",
+        "published_at", "published_by", "published_by_role", "published_version",
+        "updated_at", "pr_number", "pr_url", "commit_sha", "branch",
+    }
+)
 
 
 class GitHubAppError(RuntimeError):
     pass
+
+
+def _strip_private(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            key: _strip_private(item)
+            for key, item in value.items()
+            if str(key).strip().lower() not in PRIVATE_FIELD_NAMES
+        }
+    if isinstance(value, list):
+        return [_strip_private(item) for item in value]
+    return value
+
+
+def _public_payload(draft: Mapping[str, Any]) -> dict[str, Any]:
+    return redact_emails(
+        _strip_private(
+            {
+                key: draft[key]
+                for key in PUBLIC_FIELDS
+                if key in draft
+            }
+        )
+    )
+
+
+def public_payload_sha256(draft: Mapping[str, Any]) -> str:
+    import hashlib
+
+    encoded = json.dumps(
+        _public_payload(draft), sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def redact_emails(value: Any) -> Any:
@@ -97,10 +149,6 @@ class GitHubAppAdapter:
     ) -> None:
         if not app_id or not installation_id or not private_key or not repository:
             raise GitHubAppError("GitHub App credentials and repository are required.")
-        if base_branch.strip().lower() in PROTECTED_BASE_BRANCHES:
-            raise GitHubAppError(
-                "The GitHub App adapter must target a non-default working branch."
-            )
         self.app_id = app_id
         self.installation_id = installation_id
         self.private_key = private_key
@@ -145,8 +193,18 @@ class GitHubAppAdapter:
 
     def create_draft_pr(self, draft: Mapping[str, Any]) -> GitHubPR:
         draft_id = str(draft["id"])
-        branch = f"admin/{draft_id}"
+        branch = f"approved-update/{draft_id}"
         base_ref = self.base_branch
+        if branch.strip().lower() in PROTECTED_BRANCHES or base_ref.strip().lower() == branch.strip().lower():
+            raise GitHubAppError("The pull request head must be a dedicated non-default branch.")
+        if (
+            draft.get("approval_status") != "approved"
+            or not draft.get("approved_by")
+            or draft.get("approved_by") == draft.get("created_by")
+            or int(draft.get("approved_revision", -1)) != int(draft.get("revision", 0))
+            or draft.get("approved_content_sha256") != public_payload_sha256(draft)
+        ):
+            raise GitHubAppError("Only independently approved, current revisions may open a pull request.")
         headers = self._headers()
 
         status, body = self.transport.request(
@@ -167,46 +225,40 @@ class GitHubAppAdapter:
         if status not in {200, 201}:
             raise GitHubAppError("Unable to create the feature branch.")
 
-        commit_payload = redact_emails(
-            {
-                key: value
-                for key, value in draft.items()
-                if key not in {"created_by", "created_by_role", "approved_by"}
-            }
-        )
+        commit_payload = {
+            "request_id": draft_id,
+            **_public_payload(draft),
+        }
         encoded = base64.b64encode(
             json.dumps(commit_payload, sort_keys=True, indent=2).encode("utf-8")
         ).decode("ascii")
         status, body = self.transport.request(
             "PUT",
-            f"{self.api_base}/repos/{self.repository}/contents/admin-drafts/{draft_id}.json",
+            f"{self.api_base}/repos/{self.repository}/contents/approved-public/{draft_id}.json",
             headers,
             {
-                "message": f"Add admin draft {draft_id}",
+                "message": f"Add approved public update {draft_id}",
                 "content": encoded,
                 "branch": branch,
             },
         )
         commit_sha = body.get("commit", {}).get("sha") if isinstance(body, dict) else None
         if status not in {200, 201} or not isinstance(commit_sha, str) or not commit_sha:
-            raise GitHubAppError("Unable to commit the admin draft.")
+            raise GitHubAppError("Unable to commit the approved public update.")
 
         status, body = self.transport.request(
             "POST",
             f"{self.api_base}/repos/{self.repository}/pulls",
             headers,
             {
-                "title": redact_emails(
-                    f"[Admin Draft] {draft.get('title', draft_id)}"
-                ),
+                "title": f"[Approved Public Update] {draft_id}",
                 "head": branch,
                 "base": base_ref,
                 "draft": True,
-                "body": redact_emails(
-                    f"Admin draft `{draft_id}` for event "
-                    f"`{draft.get('event_id', '')}`.\n\n"
-                    f"Submitted by role `{draft.get('created_by_role', '')}`. "
-                    f"Source revision `{draft.get('source_revision', '')}`."
+                "body": (
+                    f"Approved public update request `{draft_id}`.\n\n"
+                    "This pull request is a review handoff only; it is never "
+                    "auto-merged and contains allow-listed public fields."
                 ),
             },
         )

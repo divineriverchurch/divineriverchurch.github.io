@@ -117,6 +117,36 @@ def fail(message: str) -> None:
     raise BuildValidationError(message)
 
 
+PRIVATE_ARTIFACT_SUFFIXES = (
+    ".sqlite",
+    ".sqlite3",
+    ".db",
+    ".db-wal",
+    ".db-shm",
+    "-wal",
+    "-shm",
+)
+
+
+def validate_no_private_artifacts(root: Path, label: str) -> None:
+    if not root.exists():
+        return
+    for path in root.rglob("*"):
+        if not path.is_file():
+            continue
+        name = path.name.lower()
+        if (
+            name.endswith(PRIVATE_ARTIFACT_SUFFIXES)
+            or name == ".env"
+            or "admin-drafts" in path.parts
+            or "admin_data" in path.parts
+        ):
+            fail(
+                f"{label} contains private admin artifact: "
+                f"{path.relative_to(root)}"
+            )
+
+
 # ============================================================
 # ASSET CACHE BUSTING
 # ============================================================
