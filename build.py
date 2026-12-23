@@ -1819,15 +1819,12 @@ def validate_events(
         # Core event information
         # ----------------------------------------------------
 
-        require_string(
-            event,
-            "title",
-            f"Event '{event_id}'",
-        )
+        if not event.get("title"):
+            event["title"] = event.get("activity") or "Church Event"
 
         require_string(
             event,
-            "summary",
+            "title",
             f"Event '{event_id}'",
         )
 
@@ -1837,67 +1834,44 @@ def validate_events(
             f"Event '{event_id}'",
         )
 
-        require_string(
-            event,
+        for optional_field in (
+            "summary",
             "display_date",
-            f"Event '{event_id}'",
-        )
-
-        require_string(
-            event,
             "start_time",
-            f"Event '{event_id}'",
-        )
-
-        require_string(
-            event,
             "display_time",
-            f"Event '{event_id}'",
-        )
-
-        require_string(
-            event,
             "venue",
-            f"Event '{event_id}'",
-        )
-
-        require_string(
-            event,
             "venue_short",
-            f"Event '{event_id}'",
-        )
-
-        require_string(
-            event,
             "admission",
-            f"Event '{event_id}'",
-        )
+        ):
+            value = event.get(optional_field)
+            if value is None or value == "":
+                continue
+            require_string(
+                event,
+                optional_field,
+                f"Event '{event_id}'",
+            )
 
         # ----------------------------------------------------
-        # Full description
+        # Full description (optional)
         # ----------------------------------------------------
 
         description = event.get(
             "description",
-            [],
         )
 
-        if (
-            not isinstance(description, list)
-            or not description
-        ):
-            fail(
-                f"Event '{event_id}' requires "
-                "a non-empty description list."
+        if description is not None:
+            if not isinstance(description, list):
+                fail(
+                    f"Event '{event_id}' description must be a list."
+                )
+            validate_optional_string_list(
+                description,
+                (
+                    f"Event '{event_id}' "
+                    "description"
+                ),
             )
-
-        validate_optional_string_list(
-            description,
-            (
-                f"Event '{event_id}' "
-                "description"
-            ),
-        )
 
         # ----------------------------------------------------
         # Featuring

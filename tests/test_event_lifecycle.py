@@ -320,3 +320,63 @@ def test_AT30_home_renders_honest_empty_state_no_past_events():
     assert len(collections["upcoming"]) == 0
     assert len(collections["previous"]) == 0
     assert len(collections["ongoing"]) == 0
+
+
+def test_Task2_disallowed_states_are_excluded_even_when_published():
+    policy = load_event_policy()
+    build_now = datetime(2026, 12, 23, 12, 0, tzinfo=KAMPALA)
+    records = [
+        {"editorial": "draft"},
+        {"editorial": "pending_review"},
+        {"editorial": "pending review"},
+        {"editorial": "rejected"},
+        {"editorial": "withheld"},
+        {"admin_state": "cancelled"},
+        {"admin_state": "postponed"},
+        {"status": "test"},
+        {"admin_state": "unknown_state"},
+    ]
+    events = [
+        {
+            "id": f"state-{index}",
+            "title": f"State {index}",
+            "date": "2026-12-23",
+            "end_date": "2026-12-23",
+            "published": True,
+            **record,
+        }
+        for index, record in enumerate(records)
+    ]
+    collections = compute_event_collections(events, policy, build_now)
+    assert all(not values for values in collections.values())
+
+
+def test_Task2_date_only_event_is_active_on_its_date():
+    policy = load_event_policy()
+    event = {
+        "id": "date-only",
+        "title": "Date Only",
+        "date": "2026-12-23",
+        "end_date": "2026-12-23",
+        "published": True,
+        "editorial": "approved",
+        "admin_state": "scheduled",
+    }
+    on_date = compute_event_collections(
+        [event],
+        policy,
+        datetime(2026, 12, 23, 0, 0, tzinfo=KAMPALA),
+    )
+    assert [item["id"] for item in on_date["ongoing"]] == ["date-only"]
+    last_second = compute_event_collections(
+        [event],
+        policy,
+        datetime(2026, 12, 23, 23, 59, 59, tzinfo=KAMPALA),
+    )
+    assert [item["id"] for item in last_second["ongoing"]] == ["date-only"]
+    next_midnight = compute_event_collections(
+        [event],
+        policy,
+        datetime(2026, 12, 24, 0, 0, tzinfo=KAMPALA),
+    )
+    assert [item["id"] for item in next_midnight["previous"]] == ["date-only"]
