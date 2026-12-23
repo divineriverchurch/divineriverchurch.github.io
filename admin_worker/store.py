@@ -32,6 +32,10 @@ class SQLiteStore:
                 idempotency_key TEXT UNIQUE,
                 updated_at TEXT
             );
+            CREATE TABLE IF NOT EXISTS gallery_prs (
+                request_id TEXT PRIMARY KEY,
+                payload TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS cleanups (
                 id TEXT PRIMARY KEY,
                 payload TEXT NOT NULL,
@@ -208,3 +212,24 @@ class CleanupStore(SQLiteStore):
             )
             self._connection.commit()
         return copy.deepcopy(current)
+
+
+class GalleryPRStore(SQLiteStore):
+    def save(self, request_id: str, payload: Mapping[str, Any]) -> dict[str, Any]:
+        item = copy.deepcopy(dict(payload))
+        with self._lock:
+            self._connection.execute(
+                "INSERT INTO gallery_prs (request_id, payload) VALUES (?, ?) "
+                "ON CONFLICT(request_id) DO UPDATE SET payload = excluded.payload",
+                (request_id, json.dumps(item)),
+            )
+            self._connection.commit()
+        return copy.deepcopy(item)
+
+    def get(self, request_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._connection.execute(
+                "SELECT payload FROM gallery_prs WHERE request_id = ?",
+                (request_id,),
+            ).fetchone()
+        return json.loads(row["payload"]) if row else None

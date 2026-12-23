@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Private Gallery Preview</title>
+  <style>
+    body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: #F8FAFF; color: #171A33; }
+    main { max-width: 1000px; margin: 0 auto; padding: 1rem; }
+    .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    figure { margin: 0; border: 1px solid rgba(46,43,122,.22); border-radius: .8rem; padding: .6rem; }
+    img { width: 100%; height: auto; border-radius: .5rem; }
+    figcaption { margin-top: .4rem; }
+    @media (max-width: 1023px) { main { padding: .75rem; } .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <p><a href="/admin">Back to dashboard</a></p>
+  <h1>Private gallery preview</h1>
+  <p>Request <strong>{{ request.id }}</strong> · event <strong>{{ request.event_id }}</strong> · status <strong>{{ request.status }}</strong></p>
+  <p>Approved by: {{ request.approved_by or "pending" }}</p>
+  <div class="grid">
+    {% for image in images %}
+    <figure>
+      <img src="{{ image.data_uri }}" alt="{{ image.alt }}">
+      <figcaption>{{ image.alt }} · {{ image.layout or "portrait" }}</figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+</main>
+</body>
+</html>

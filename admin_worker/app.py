@@ -33,11 +33,13 @@ from .gallery_media import (
     GalleryService,
     GalleryValidationError,
     LocalGalleryStorage,
+    RevisionConflictError,
 )
 from .github_app import GitHubAppError, GitHubPR, public_payload_sha256
 from .rbac import require_permission
 
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DRAFT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 EVENT_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,79}$")
 CHANGE_TYPES = frozenset({"content", "media", "code", "template", "script"})
@@ -257,8 +259,11 @@ class AdminAPI:
             if config.database_path
             else (data_dir / "admin.sqlite3" if data_dir else None)
         )
+        from .store import GalleryPRStore
+
         self.drafts = drafts or SQLiteDraftStore(database_path)
         self.cleanups = cleanups or SQLiteCleanupStore(database_path)
+        self.gallery_prs = GalleryPRStore(database_path)
         self.templates = Environment(
             loader=FileSystemLoader(str(Path(__file__).parent / "templates")),
             autoescape=select_autoescape(["html"]),
@@ -351,6 +356,9 @@ class AdminAPI:
             return self._read_gallery(identity, match.group(1))
         if method == "POST" and route == "/admin/gallery/replacements":
             return self._create_gallery_replacement(identity, body)
+        match = re.fullmatch(r"/admin/gallery/replacements/([A-Za-z0-9_-]+)/preview", route)
+        if method == "GET" and match:
+            return self._gallery_preview(identity, match.group(1))
         match = re.fullmatch(r"/admin/gallery/replacements/([A-Za-z0-9_-]+)/approve", route)
         if method == "POST" and match:
             return self._approve_gallery_replacement(identity, match.group(1), body)
@@ -671,11 +679,20 @@ class AdminAPI:
                 item["data"] = item.pop("data_base64")
             images.append(item)
         expected_manifest_sha = _optional_string(
-            payload.get("expected_manifest_sha256"), "expected_manifest_sha256", maximum=128
+            payload.get("expected_manifest_hash")
+            or payload.get("expected_manifest_sha256"),
+            "expected_manifest_hash",
+            maximum=128,
         )
-        expected_source_revision = _optional_string(
-            payload.get("expected_source_revision"), "expected_source_revision", maximum=200
+        source_commit_sha = _optional_string(
+            payload.get("source_commit_sha") or self.config.source_revision,
+            "source_commit_sha",
+            maximum=200,
         )
+        if not expected_manifest_sha or not source_commit_sha:
+            raise RevisionConflictError(
+                "source_commit_sha and expected_manifest_hash are required."
+            )
         request = service.create_replacement(
             identity.email,
             identity.role,
@@ -683,8 +700,8 @@ class AdminAPI:
             images=images,
             expected_image_count=payload.get("expected_image_count"),
             expected_manifest_sha256=expected_manifest_sha,
-            source_revision=self.config.source_revision,
-            expected_source_revision=expected_source_revision,
+            source_revision=source_commit_sha,
+            expected_source_revision=source_commit_sha,
             poster=payload.get("poster"),
         )
         return Response(201, {"replacement": request})
@@ -719,7 +736,90 @@ class AdminAPI:
             request_id,
             source_revision=self.config.source_revision,
         )
+        from .public_gallery import build_public_gallery_update
+
+        try:
+            events_payload = json.loads(
+                (PROJECT_ROOT / "src" / "data" / "events.json").read_text(encoding="utf-8")
+            )
+            version_files = {
+                item["image"]: service.storage.read_version_file(
+                    event_id, result["version"], item["image"]
+                )
+                for item in result["manifest"].get("gallery", [])
+            }
+            public = build_public_gallery_update(
+                events_payload,
+                event_id,
+                result["manifest"],
+                lambda relative: version_files[relative],
+                request_id=request_id,
+                source_commit_sha=self.config.source_revision,
+            )
+        except GalleryValidationError as exc:
+            pr_record = {
+                "request_id": request_id,
+                "event_id": event_id,
+                "status": "public_update_not_prepared",
+                "reason": str(exc),
+            }
+            self.gallery_prs.save(request_id, pr_record)
+            result["approved_public_update"] = pr_record
+            return Response(200, result)
+
+        pr_record = {
+            "request_id": request_id,
+            "event_id": event_id,
+            "manifest_sha256": public["manifest_sha256"],
+            "source_commit_sha": public["source_commit_sha"],
+            "files": sorted(public["files"]),
+            "file_sha256": public["file_sha256"],
+            "status": "pr_not_configured",
+        }
+        if self.github is not None and hasattr(self.github, "create_gallery_pr"):
+            pr = self.github.create_gallery_pr(public)
+            pr_record.update(
+                {
+                    "status": "pr_created",
+                    "pr_number": pr.pr_number,
+                    "pr_url": pr.pr_url,
+                    "branch": pr.branch,
+                }
+            )
+        self.gallery_prs.save(request_id, pr_record)
+        result["approved_public_update"] = pr_record
+        self._record(
+            identity, "gallery_public_pr_recorded", request_id, None,
+            {"status": pr_record["status"], "manifest_sha256": public["manifest_sha256"]},
+        )
         return Response(200, result)
+
+    def _gallery_preview(self, identity: Identity, request_id: str) -> Response:
+        require_permission(identity, "read_gallery")
+        service = self._gallery_service()
+        if not DRAFT_ID_RE.fullmatch(request_id):
+            raise ApiError("request_id is invalid.")
+        event_id = service.event_for_request(request_id)
+        request = service.storage.load_request(event_id, request_id)
+        if (
+            identity.role not in {"content_approver", "administrator"}
+            and request.get("requested_by") != identity.email
+        ):
+            raise ForbiddenError("You cannot read this private gallery request.")
+        rows = []
+        for item in request.get("preview", {}).get("manifest", {}).get("gallery", []):
+            data = service.storage.read_staging_file(request_id, item["image"])
+            import base64
+            rows.append(
+                {
+                    **item,
+                    "data_uri": "data:" + str(item.get("mime") or "image/png") + ";base64," + base64.b64encode(data).decode("ascii"),
+                }
+            )
+        html = self.templates.get_template("gallery_preview.html").render(
+            identity=identity, request=request, images=rows
+        )
+        return self._html(200, html)
 
     def _rollback_gallery(self, identity: Identity, body: bytes) -> Response:
         require_permission(identity, "rollback_gallery")

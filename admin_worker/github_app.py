@@ -191,6 +191,77 @@ class GitHubAppAdapter:
             "X-GitHub-Api-Version": "2022-11-28",
         }
 
+    def create_gallery_pr(self, payload: Mapping[str, Any]) -> GitHubPR:
+        request_id = str(payload.get("request_id") or "")
+        if not request_id:
+            raise GitHubAppError("An opaque request ID is required.")
+        branch = f"approved-update/{request_id}"
+        base_ref = self.base_branch
+        if branch.strip().lower() in PROTECTED_BRANCHES:
+            raise GitHubAppError("The pull request head must be a dedicated non-default branch.")
+        headers = self._headers()
+
+        status, body = self.transport.request(
+            "GET",
+            f"{self.api_base}/repos/{self.repository}/git/ref/heads/{base_ref}",
+            headers,
+        )
+        base_sha = body.get("object", {}).get("sha") if isinstance(body, dict) else None
+        if status != 200 or not isinstance(base_sha, str) or not base_sha:
+            raise GitHubAppError("Unable to resolve the base branch.")
+        if payload.get("source_commit_sha") and payload["source_commit_sha"] != base_sha:
+            raise GitHubAppError("The source commit is stale; reload and retry.")
+
+        status, _ = self.transport.request(
+            "POST",
+            f"{self.api_base}/repos/{self.repository}/git/refs",
+            headers,
+            {"ref": f"refs/heads/{branch}", "sha": base_sha},
+        )
+        if status not in {200, 201}:
+            raise GitHubAppError("Unable to create the approved update branch.")
+
+        files = dict(payload.get("files") or {})
+        files["src/data/events.json"] = (
+            json.dumps(payload.get("events"), indent=2, ensure_ascii=False) + "\n"
+        ).encode("utf-8")
+        for path, data in sorted(files.items()):
+            encoded = base64.b64encode(data).decode("ascii")
+            status, _ = self.transport.request(
+                "PUT",
+                f"{self.api_base}/repos/{self.repository}/contents/{path}",
+                headers,
+                {
+                    "message": f"Approved gallery update {request_id}",
+                    "content": encoded,
+                    "branch": branch,
+                },
+            )
+            if status not in {200, 201}:
+                raise GitHubAppError("Unable to commit an approved public file.")
+
+        status, body = self.transport.request(
+            "POST",
+            f"{self.api_base}/repos/{self.repository}/pulls",
+            headers,
+            {
+                "title": f"[Approved Gallery] {request_id}",
+                "head": branch,
+                "base": base_ref,
+                "draft": True,
+                "body": (
+                    f"Approved gallery update request `{request_id}`.\n\n"
+                    f"Manifest SHA-256: `{payload.get('manifest_sha256', '')}`.\n"
+                    "Review handoff only; never auto-merged."
+                ),
+            },
+        )
+        pr_number = body.get("number") if isinstance(body, dict) else None
+        pr_url = body.get("html_url") if isinstance(body, dict) else None
+        if status not in {200, 201} or not isinstance(pr_number, int) or not isinstance(pr_url, str):
+            raise GitHubAppError("Unable to open the approved gallery pull request.")
+        return GitHubPR(branch=branch, commit_sha="", pr_number=pr_number, pr_url=pr_url)
+
     def create_draft_pr(self, draft: Mapping[str, Any]) -> GitHubPR:
         draft_id = str(draft["id"])
         branch = f"approved-update/{draft_id}"
