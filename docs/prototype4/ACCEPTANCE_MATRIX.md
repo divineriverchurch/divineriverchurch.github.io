@@ -15,10 +15,10 @@ Work package commits on `joels-branch`:
 Full suite command:
 
 ```bash
-python3 -m pytest -q
+python3 -m pytest -q -rs
 ```
 
-Latest result: `79 passed`.
+Latest result: `80 passed, 0 skipped` (verified 2026-12-23).
 
 Supporting verification:
 
@@ -41,6 +41,48 @@ Prototype 4 work-package coverage:
 | WP5 | Explicit `ADMIN_ENV=local|test` mock guard, draft-PR email redaction, `.env.example`, `ci.yml` | `tests/test_admin_mvp.py`, `tests/test_wp5_admin_artifacts.py` |
 | WP6 | Manual read-only backup verify and dry-run cleanup plan workflows | `tests/test_wp6_gallery_workflows.py` |
 | WP7 | Dev URL warning uses resolved URL; `dist/_headers`; release docs and output checks | `tests/test_wp7_release_readiness.py` |
+
+## Task 6 - skipped CI tests (2026-12-23)
+
+CI run `51025941405` on reviewed commit `020605d` reported `74 passed, 6 skipped in 5.97s`. A fresh Python 3.12 virtualenv with only `requirements.txt` reproduced it exactly: `PyYAML` was missing, so the workflow-YAML tests skipped via `pytest.importorskip("yaml")`.
+
+Exact pre-fix skipped node IDs and reasons:
+
+```text
+tests/test_event_lifecycle.py::test_WP2_event_refresh_workflow_is_valid_yaml
+  SKIPPED: could not import 'yaml': No module named 'yaml'
+
+tests/test_import_planner_guard.py::test_annual_planner_dry_run_workflow_is_valid_yaml
+  SKIPPED: could not import 'yaml': No module named 'yaml'
+
+tests/test_wp5_admin_artifacts.py::test_WP5_ci_workflow_is_read_only_and_secret_free
+  SKIPPED: could not import 'yaml': No module named 'yaml'
+
+tests/test_wp6_gallery_workflows.py::test_WP6_gallery_workflow_is_dispatch_only_read_only_and_safe[workflow_path0]
+tests/test_wp6_gallery_workflows.py::test_WP6_gallery_workflow_is_dispatch_only_read_only_and_safe[workflow_path1]
+  SKIPPED [2]: could not import 'yaml': No module named 'yaml'
+
+tests/test_wp6_gallery_workflows.py::test_WP6_gallery_workflow_inputs_and_guard_notices
+  SKIPPED: could not import 'yaml': No module named 'yaml'
+```
+
+Fix: pinned `PyYAML==6.0.1` in `requirements.txt`; `ci.yml` installs requirements before pytest, sets up Node.js before pytest, and runs `python3 -m pytest -q -rs`. The redundant late `pyyaml` install was removed. No test assertions were weakened or removed.
+
+Post-fix commands on `main`:
+
+```bash
+python3 -m pytest -q -rs
+python3 -m compileall -q build.py scripts admin_worker
+SITE_BASE_URL=https://divineriverchurch.org python3 build.py
+node --check src/assets/js/main.js
+git diff --check
+```
+
+Result: `80 passed, 0 skipped`. `AT01-AT30` and `REG01-REG05` execute with no skips.
+
+Date check: today is Wednesday 2026-12-23 EAT. The overnight-prayer visibility test uses fixed timestamps, including Wednesday midnight boundaries, so it does not depend on the current date.
+
+Still open: Tasks 1-5 and 7 of the correction plan; owner-only Cloudflare/production verification; manual phone/desktop screenshot capture. The live CI run for this change must be checked on the pushed commit SHA - no live CI pass is claimed here before it executes.
 
 ## Automated acceptance tests (AT01-AT30)
 
