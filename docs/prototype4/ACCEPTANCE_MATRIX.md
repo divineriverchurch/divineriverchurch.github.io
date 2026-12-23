@@ -18,7 +18,7 @@ Full suite command:
 python3 -m pytest -q -rs
 ```
 
-Latest result: `80 passed, 0 skipped` (verified 2026-12-23).
+Latest result: `100 passed, 0 skipped` (verified 2026-12-23).
 
 Supporting verification:
 
@@ -138,3 +138,14 @@ Still open: Tasks 1-5 and 7 of the correction plan; owner-only Cloudflare/produc
 - WP2 keeps all completed events published: the last three calendar months are in `previous_events`, older events in the collapsed `archived_events` archive. `His Touch 2026` remains in Previous on the release build date.
 - WP3 keeps the `20:00-04:00` prayer times unchanged. The owner window is `00:00` to next-day `00:00` EAT, so the card hides four hours before the session ends; `visible_until_next_day: "04:00"` covers the full session if the owner chooses that later.
 - WP7 builds both production and `http://localhost:8001`, checks all eight canonical URLs, `?v=<hash>` CSS/JS URLs, `_headers`, sitemap, robots, theme tokens, and a clean `dist/` scan.
+
+
+## Correction plan final state (Tasks 1-7)
+
+Commits on `main`: `ddaf21e` (Task 6), `337be81` (Task 1), `24808e6` (Task 2), `a22b595` (Task 4), `a1cfa6c` (Task 5), Task 3 commit, Task 7 commit.
+
+- AT01-AT30 and REG01-REG05: Pass, no skips.
+- Latest full suite: `100 passed`.
+- Task 3: approved gallery replacement builds an allow-listed public PR payload; local publish records PR status and never claims public deployment from the local switch alone.
+- Task 7: scheduled refresh uses the live `Africa/Kampala` clock, queues overlapping runs, deploys only from `refs/heads/main`, and writes a step summary.
+- Owner-only checks remain: `DEC-02` approved 2027 planner, `DEC-03` Cloudflare/Access/GitHub App/private storage/CSRF/deploy hook, `DEC-04` His Touch confirmation, `DEC-05` `00:00` vs `04:00` sign-off, `DEC-06` confirmation, manual screenshots, first live scheduled run, and `prototype-4` tag creation.

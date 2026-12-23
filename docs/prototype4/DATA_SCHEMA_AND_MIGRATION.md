@@ -196,3 +196,11 @@ PY
 - `docs/data-model.md` remains the Version 1 content model. Prototype 4 event additions extend it with lifecycle, sessions, media, videos, and policy metadata.
 - `scripts/sync_youtube_sermons.py` maintains the canonical 56-sermon baseline in `src/data/sermons.json`; each sermon has a local thumbnail path under `assets/images/sermons/`. The sync script requires `yt-dlp` in an operator environment; automated tests stub the network dependency and verify pure pipeline behavior without network access.
 - Media replacement is managed through `admin_worker/gallery_media.py` with private backup verification, atomic publish, rollback, and a minimum 90-day retention gate.
+
+
+## Correction-plan schema notes
+
+- Planner JSON contract: top-level `year`, `count`, and `events`. Declared year/count are checked against actual rows; year-crossing events may end in `year + 1`. CSV input requires `--source-year` when the year is not encoded.
+- Fixture guards are content-based (SHA-256 fingerprints plus explicit fixture metadata), not a hardcoded year exclusion. `events_2026` stays a fixture even when renamed or copied.
+- Staging writes separate staged event records and a validation report; canonical `src/data/events.json` is untouched during dry runs.
+- Event lifecycle uses one normalized contract: explicit approved editorial state, permitted administrative state, non-fixture, then temporal boundaries. Unknown states are excluded. Date-only events run from `00:00` on `date` to exclusive `00:00` on `end_date + 1 day`.

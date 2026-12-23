@@ -281,7 +281,7 @@ def test_WP2_event_refresh_workflow_is_valid_yaml():
     assert "actions/setup-python@" in text
     assert "python3 build.py" in text
     assert "CLOUDFLARE_DEPLOY_HOOK_URL" in text
-    assert "if: env.CLOUDFLARE_DEPLOY_HOOK_URL != ''" in text
+    assert "env.CLOUDFLARE_DEPLOY_HOOK_URL != ''" in text
     assert "git commit" not in text
     assert "git push" not in text
     assert "ghp_" not in text

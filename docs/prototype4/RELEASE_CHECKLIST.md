@@ -14,7 +14,7 @@ This checklist gates promotion of Prototype 4 from `joels-branch` to production.
 
 ### G1 - Content and data validation
 
-- [ ] `python3 -m pytest -q` passes all 79 tests.
+- [ ] `python3 -m pytest -q` passes all 100 tests.
 - [ ] All `AT01-AT30` and `REG01-REG05` rows in `docs/prototype4/ACCEPTANCE_MATRIX.md` show Pass.
 - [ ] `events_2026` dry-run remains 145 rows / 145 valid / 0 missing / 0 invalid / 0 collisions.
 - [ ] `sermons.json` remains at the approved 56-record baseline with local thumbnails present.
@@ -154,3 +154,23 @@ git push origin joels-branch
 | Content approver |  |  |  |
 | Technical maintainer |  |  |  |
 | Media/operations owner |  |  |  |
+
+
+## Correction plan completion (developer tasks 1-7)
+
+Developer tasks 1-7 are complete in code and tests: `100 passed, 0 skipped` on 2026-12-23. Commits: `ddaf21e`, `337be81`, `24808e6`, `a22b595`, `a1cfa6c`, Task 3 commit, Task 7 commit.
+
+Keep these owner responsibilities unchecked:
+
+```text
+[ ] DEC-02 approved 2027 planner
+[ ] DEC-03 Cloudflare Access identities, staff role map, GitHub App,
+    durable production store, private backup storage, CSRF secret,
+    deploy hook, and Cloudflare cutover decision
+[ ] DEC-04 His Touch 2026 date/time confirmation
+[ ] DEC-05 overnight prayer cutoff: 00:00 or 04:00
+[ ] DEC-06 confirmation
+[ ] Manual desktop and phone screenshots
+[ ] First live scheduled event-lifecycle-refresh run on the new commit
+[ ] Owner creation of the prototype-4 tag
+```

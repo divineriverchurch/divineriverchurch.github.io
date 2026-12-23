@@ -147,7 +147,7 @@ The same AT29 test publishes an approved replacement (`v1 -> v2`), attempts an i
 
 ## 7. Post-incident verification checklist
 
-- [ ] `python3 -m pytest -q` passes all 79 tests.
+- [ ] `python3 -m pytest -q` passes all 100 tests.
 - [ ] `SITE_BASE_URL=<approved production URL> python3 build.py` passes.
 - [ ] `dist/` contains all eight page routes, `404.html`, `robots.txt`, `sitemap.xml`, CSS, JS, and assets.
 - [ ] `dist/sitemap.xml` and `dist/robots.txt` use approved base URL; canonical links correct on all eight pages.
@@ -155,3 +155,20 @@ The same AT29 test publishes an approved replacement (`v1 -> v2`), attempts an i
 - [ ] Gallery active manifest/bytes match known-good version; audit verified.
 - [ ] Event lifecycle and media links render correctly in production smoke check.
 - [ ] Owner notified; follow-up actions and owner decisions recorded.
+
+
+## Correction-plan rollback anchors
+
+Known rollback SHAs: `020605d`, `ddaf21e`, `24808e6`, `a1cfa6c`. Use `git revert <sha>` on `main`; never rewrite history or force-push.
+
+Gallery rollback: retain the verified private backup and known-good manifest until the public build is confirmed healthy. If validation, PR submission, CI, or build verification fails, restore the previous manifest and public files from that backup and record the failure in the audit log.
+
+Scheduler behavior: `event-lifecycle-refresh.yml` queues overlapping runs (`cancel-in-progress: false`). A late cron run computes against the live `Africa/Kampala` clock and catches up idempotently; repeated runs create no commits and no duplicate events. Deployment steps run only on `refs/heads/main`.
+
+Owner setup:
+```text
+1. Store CLOUDFLARE_DEPLOY_HOOK_URL as an encrypted repository/environment secret.
+2. Set ENABLE_PAGES_DAILY_REFRESH=true only if the GitHub Pages dispatch fallback is wanted.
+3. Manually dispatch event-lifecycle-refresh.yml on main.
+4. Verify the step summary and the Cloudflare Pages or Pages run it triggers.
+```

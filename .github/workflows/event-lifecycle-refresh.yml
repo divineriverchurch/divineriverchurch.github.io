@@ -1,10 +1,16 @@
 name: Event Lifecycle Refresh
 
+# Late GitHub cron runs are safe: the build uses the live Africa/Kampala
+# clock, and repeated runs are idempotent (no commits, no event duplication).
+
 on:
   schedule:
-    # Daily at 00:00 UTC (03:00 Africa/Kampala)
-    - cron: "0 0 * * *"
+    - cron: "0 0 * * *"   # 00:00 UTC = 03:00 Africa/Kampala
   workflow_dispatch:
+
+concurrency:
+  group: event-lifecycle-refresh-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   CLOUDFLARE_DEPLOY_HOOK_URL: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK_URL }}
@@ -17,7 +23,7 @@ jobs:
 
     permissions:
       contents: read
-      # Required only for the optional deploy-pages.yml dispatch fallback.
+      # Only for the optional deploy-pages.yml dispatch.
       actions: write
 
     steps:
@@ -35,6 +41,19 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Record run metadata
+        run: |
+          echo "BUILD_STAMP_UTC=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_ENV"
+          echo "BUILD_STAMP_EAT=$(TZ=Africa/Kampala date +'%Y-%m-%dT%H:%M:%S%z')" >> "$GITHUB_ENV"
+          echo "SOURCE_SHA=${GITHUB_SHA}" >> "$GITHUB_ENV"
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "EXECUTION_MODE=scheduled" >> "$GITHUB_ENV"
+          else
+            echo "EXECUTION_MODE=manual" >> "$GITHUB_ENV"
+          fi
+          echo "DEPLOY_TARGETS=none" >> "$GITHUB_ENV"
+          echo "DEPLOY_STATUS=not-requested" >> "$GITHUB_ENV"
+
       - name: Build date-stamped lifecycle output
         env:
           SITE_BASE_URL: ${{ vars.SITE_BASE_URL || 'https://divineriverchurch.github.io' }}
@@ -46,36 +65,48 @@ jobs:
           test -f dist/index.html
 
       - name: Trigger Cloudflare Pages rebuild
-        if: env.CLOUDFLARE_DEPLOY_HOOK_URL != ''
+        if: github.ref == 'refs/heads/main' && env.CLOUDFLARE_DEPLOY_HOOK_URL != ''
         run: |
-          curl \
-            --fail \
-            --silent \
-            --show-error \
-            --request POST \
-            "$CLOUDFLARE_DEPLOY_HOOK_URL"
+          python3 scripts/trigger_deploy_hook.py
+          echo "DEPLOY_TARGETS=cloudflare-pages" >> "$GITHUB_ENV"
+          echo "DEPLOY_STATUS=cloudflare-hook-accepted" >> "$GITHUB_ENV"
 
-      - name: Cloudflare deploy hook not configured
+      - name: Report Cloudflare hook skipped
         if: env.CLOUDFLARE_DEPLOY_HOOK_URL == ''
         run: |
-          echo "CLOUDFLARE_DEPLOY_HOOK_URL is not configured; skipping Cloudflare Pages rebuild (DEC-03 pending)."
+          echo "Cloudflare deploy hook: skipped (not configured)"
 
-      - name: Dispatch GitHub Pages deployment fallback
-        if: >-
-          github.ref == 'refs/heads/main' &&
-          env.ENABLE_PAGES_DAILY_REFRESH == 'true' &&
-          env.CLOUDFLARE_DEPLOY_HOOK_URL == ''
+      - name: Report non-main deployment skipped
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "Deployment targets: skipped (manual run on non-main ref is build verification only)"
+
+      - name: Dispatch GitHub Pages deployment
+        if: github.ref == 'refs/heads/main' && env.ENABLE_PAGES_DAILY_REFRESH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh workflow run deploy-pages.yml \
-            --repo "$GITHUB_REPOSITORY" \
-            --ref main
+          gh workflow run deploy-pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+          echo "DEPLOY_TARGETS=${DEPLOY_TARGETS},github-pages" >> "$GITHUB_ENV"
+          echo "DEPLOY_STATUS=pages-dispatch-accepted" >> "$GITHUB_ENV"
 
-      - name: GitHub Pages fallback not enabled
-        if: >-
-          github.ref != 'refs/heads/main' ||
-          env.ENABLE_PAGES_DAILY_REFRESH != 'true' ||
-          env.CLOUDFLARE_DEPLOY_HOOK_URL != ''
+      - name: Report GitHub Pages fallback skipped
+        if: github.ref != 'refs/heads/main' || env.ENABLE_PAGES_DAILY_REFRESH != 'true'
         run: |
-          echo "GitHub Pages daily refresh fallback not dispatched (requires refs/heads/main, ENABLE_PAGES_DAILY_REFRESH=true, and no Cloudflare hook)."
+          echo "GitHub Pages dispatch: skipped (requires refs/heads/main and ENABLE_PAGES_DAILY_REFRESH=true)"
+
+      - name: Write run summary
+        if: always()
+        run: |
+          {
+            echo "## Event lifecycle refresh"
+            echo ""
+            echo "- Build timestamp UTC: ${BUILD_STAMP_UTC:-unknown}"
+            echo "- Build timestamp EAT: ${BUILD_STAMP_EAT:-unknown}"
+            echo "- Source commit: ${SOURCE_SHA:-unknown}"
+            echo "- Execution mode: ${EXECUTION_MODE:-unknown}"
+            echo "- Build result: ${{ job.status }}"
+            echo "- Deployment targets: ${DEPLOY_TARGETS:-none}"
+            echo "- Deployment status: ${DEPLOY_STATUS:-not-requested}"
+            echo "- Note: hook or dispatch acceptance does not confirm a completed deployment."
+          } >> "$GITHUB_STEP_SUMMARY"
