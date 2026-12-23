@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>Draft Review · Divine River</title>
+  <style>
+    :root { --p: #2E2B7A; --s: #F8FAFF; --b: rgba(46,43,122,.22); --t: #171A33; }
+    @media (prefers-color-scheme: dark) { :root { --p: #9FB2FF; --s: #152244; --b: rgba(129,156,255,.24); --t: #EEF2FF; } }
+    body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--t); background: var(--s); }
+    header, main { max-width: 900px; margin: 0 auto; padding: 1rem; }
+    .card { border: 1px solid var(--b); border-radius: .8rem; padding: 1rem; margin-bottom: 1rem; }
+    dt { font-weight: 800; } dd { margin: 0 0 .6rem; overflow-wrap: anywhere; }
+    button { font: inherit; min-height: 44px; padding: .6rem 1rem; border: 0; border-radius: .5rem; background: var(--p); color: #fff; font-weight: 800; cursor: pointer; }
+    button.secondary { background: transparent; color: var(--p); border: 1px solid var(--b); }
+    button:focus-visible, a:focus-visible { outline: 3px solid var(--p); outline-offset: 2px; }
+    .actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+    .status { min-height: 1.5rem; }
+    @media (max-width: 1023px) { header, main { padding: .75rem; } .actions { flex-direction: column; } button { width: 100%; } }
+  </style>
+</head>
+<body>
+<header>
+  <p><a href="/admin">Back to dashboard</a></p>
+  <h1>{{ draft.title }}</h1>
+  <p>Signed in as <strong>{{ identity.email }}</strong> · {{ identity.role }}</p>
+</header>
+<main>
+  <section class="card" aria-labelledby="draft-meta">
+    <h2 id="draft-meta">Draft record</h2>
+    <dl>
+      <dt>ID</dt><dd>{{ draft.id }}</dd>
+      <dt>Event / programme</dt><dd>{{ draft.event_id }}</dd>
+      <dt>Status</dt><dd>{{ draft.status }}</dd>
+      <dt>Revision</dt><dd>{{ draft.revision }}</dd>
+      <dt>Submitted by</dt><dd>{{ draft.created_by }}</dd>
+      <dt>Approval</dt><dd>{{ draft.approval_status }}</dd>
+      {% if draft.approved_by %}<dt>Approved by</dt><dd>{{ draft.approved_by }}</dd>{% endif %}
+      {% if draft.rejection_reason %}<dt>Return reason</dt><dd>{{ draft.rejection_reason }}</dd>{% endif %}
+    </dl>
+  </section>
+
+  <section class="card" aria-labelledby="preview-title">
+    <h2 id="preview-title">Protected preview</h2>
+    <h3>Details</h3>
+    <pre>{{ draft.details | tojson(indent=2) }}</pre>
+    {% if draft.video_links %}
+    <h3>YouTube recordings</h3>
+    <ul>{% for link in draft.video_links %}<li><a href="{{ link }}" rel="noopener noreferrer">{{ link }}</a></li>{% endfor %}</ul>
+    {% endif %}
+    {% if draft.media_requests %}
+    <h3>Requested media</h3>
+    <ul>{% for item in draft.media_requests %}<li>{{ item.path }}{% if item.alt %} · {{ item.alt }}{% endif %}</li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+
+  {% if can_approve %}
+  <section class="card" aria-labelledby="review-actions">
+    <h2 id="review-actions">Review actions</h2>
+    <p>Approval is recorded against revision {{ draft.revision }}. You cannot approve your own draft.</p>
+    <label for="review-note">Review note <span class="optional">(optional)</span></label>
+    <textarea id="review-note" rows="3" style="width:100%"></textarea>
+    <div class="actions">
+      <button type="button" data-action="approve">Approve</button>
+      <button type="button" class="secondary" data-action="reject">Return for changes</button>
+    </div>
+    <p class="status" role="status"></p>
+  </section>
+  {% endif %}
+
+  {% if is_admin %}
+  <section class="card" aria-labelledby="cleanup-panel">
+    <h2 id="cleanup-panel">Cleanup status</h2>
+    <p>Destructive cleanup requires a separate administrator approval in the admin app.</p>
+  </section>
+  {% endif %}
+</main>
+<script>
+(() => {
+  const csrf = document.querySelector('meta[name="csrf-token"]').content;
+  const draftId = {{ draft.id | tojson }};
+  document.querySelectorAll("[data-action]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const status = document.querySelector(".status");
+      const action = button.dataset.action;
+      const endpoint = action === "approve" ? "/admin/approve" : "/admin/reject";
+      const note = document.getElementById("review-note")?.value || "";
+      try {
+        const response = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+          body: JSON.stringify({ draft_id: draftId, reason: note })
+        });
+        const result = await response.json();
+        status.textContent = response.ok ? "Review recorded." : (result.error?.message || "Request failed.");
+      } catch (error) {
+        status.textContent = "Request failed.";
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>

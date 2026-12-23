@@ -27,9 +27,12 @@ draft content.
 | `ADMIN_CSRF_SECRET` | `REPLACE_WITH_LONG_RANDOM_SECRET` |
 | `ADMIN_ALLOWED_ORIGIN` | `https://REPLACE_WITH_ADMIN_ORIGIN` |
 | `ADMIN_GITHUB_REPOSITORY` | `REPLACE_WITH_OWNER/REPOSITORY` |
-| `ADMIN_BASE_BRANCH` | `joels-branch` |
+| `ADMIN_BASE_BRANCH` | `main` is allowed only as a reviewed draft-PR base for approved public updates; direct pushes stay blocked |
 | `ADMIN_SOURCE_REVISION` | Server-provided commit SHA |
 | `ADMIN_AUDIT_PATH` | `REPLACE_WITH_PRIVATE_AUDIT_LOG_PATH` |
+| `ADMIN_DATA_DIR` | Private SQLite/media directory (default `admin_data/`, gitignored) |
+| `ADMIN_DB_PATH` | Optional explicit SQLite path |
+| `ADMIN_PRIVATE_MEDIA_DIR` | Optional private upload directory |
 | `GITHUB_APP_ID` | `REPLACE_WITH_GITHUB_APP_ID` |
 | `GITHUB_APP_INSTALLATION_ID` | `REPLACE_WITH_GITHUB_APP_INSTALLATION_ID` |
 | `GITHUB_APP_PRIVATE_KEY` | `REPLACE_WITH_PEM_FROM_SECRET_STORE` |
@@ -45,6 +48,7 @@ export ADMIN_AUTH_MODE=mock
 export ADMIN_CSRF_SECRET='replace-with-at-least-16-random-characters'
 export ADMIN_ROLE_MAP='{"you@example.test":"administrator"}'
 export ADMIN_SOURCE_REVISION=local-dev
+export ADMIN_DATA_DIR="$PWD/admin_data"
 python3 -c "from wsgiref.simple_server import make_server; from admin_worker.wsgi import application; make_server('127.0.0.1', 8001, application).serve_forever()"
 ```
 
@@ -55,8 +59,14 @@ curl -X POST http://127.0.0.1:8001/admin/session \
   -H 'X-Mock-Email: you@example.test'
 ```
 
-The development server is for local use only. Draft submission also requires
-the GitHub App variables listed above.
+The development server is for local use only. Drafts and audit records persist in
+SQLite under `ADMIN_DATA_DIR`. The staff interface is at `/admin`; draft review
+pages are `/admin/drafts/{id}` and `/admin/preview/{id}`. Private media stays in
+`ADMIN_DATA_DIR/media` or `ADMIN_GALLERY_BACKUP_ROOT`.
+
+PostgreSQL and Cloudflare D1 are the documented production scaling options; neither
+is installed in this repository. See `docs/prototype4/ADMIN_AND_MEDIA_OPERATIONS.md`
+for the private/public data-flow boundary.
 
 ## Local tests only
 
@@ -76,6 +86,8 @@ markers such as `CF_PAGES` exist.
 | `POST` | `/admin/approve` | `approve_content` |
 | `POST` | `/admin/cleanup` | `request_cleanup` |
 | `POST` | `/admin/cleanup/{id}/approve` | `approve_cleanup`, independent administrator |
+| `POST` | `/admin/reject` | `approve_content`, independent reviewer |
+| `GET` | `/admin`, `/admin/drafts/{id}`, `/admin/preview/{id}` | Protected staff HTML |
 
 Every mutating request requires `X-CSRF-Token` issued by `/admin/session`.
 Actor, role, timestamps, source revision, and approval metadata always come from

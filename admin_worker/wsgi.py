@@ -61,9 +61,13 @@ def _headers(environ: Mapping[str, Any]) -> dict[str, str]:
 
 
 def _response(start_response: Callable[..., Any], response: Response) -> list[bytes]:
-    body = json.dumps(dict(response.body)).encode("utf-8")
+    content_type = dict(response.headers).get("Content-Type", "")
+    if content_type.startswith("text/html") and "html" in response.body:
+        body = str(response.body["html"]).encode("utf-8")
+    else:
+        body = json.dumps(dict(response.body)).encode("utf-8")
     headers = {
-        "Content-Type": "application/json; charset=utf-8",
+        "Content-Type": content_type or "application/json; charset=utf-8",
         "Content-Length": str(len(body)),
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",

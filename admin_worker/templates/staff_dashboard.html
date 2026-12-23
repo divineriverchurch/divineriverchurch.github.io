@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>Divine River Staff Dashboard</title>
+  <style>
+    :root {
+      --color-primary: #2E2B7A;
+      --color-primary-hover: #242166;
+      --color-surface: #F8FAFF;
+      --color-border: rgba(46, 43, 122, 0.22);
+      --color-text: #171A33;
+      --color-muted: #555B7A;
+      --radius: 0.8rem;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --color-primary: #9FB2FF;
+        --color-primary-hover: #B8C6FF;
+        --color-surface: #152244;
+        --color-border: rgba(129, 156, 255, 0.24);
+        --color-text: #EEF2FF;
+        --color-muted: #B9C3E6;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--color-text); background: var(--color-surface); }
+    header, main { max-width: 1100px; margin: 0 auto; padding: 1rem; }
+    header { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; }
+    .banner { border: 1px solid var(--color-border); border-radius: var(--radius); padding: 0.75rem 1rem; }
+    h1, h2, h3 { line-height: 1.2; }
+    .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+    .card { border: 1px solid var(--color-border); border-radius: var(--radius); padding: 1rem; background: color-mix(in srgb, var(--color-surface) 92%, var(--color-primary)); }
+    .card ul { padding-left: 1.2rem; }
+    .card a { color: var(--color-primary); }
+    label { display: block; font-weight: 700; margin: 0.6rem 0 0.2rem; }
+    input, select, textarea, button { font: inherit; width: 100%; padding: 0.55rem; border-radius: 0.5rem; border: 1px solid var(--color-border); }
+    button { cursor: pointer; background: var(--color-primary); color: #fff; font-weight: 800; border: 0; }
+    button:hover { background: var(--color-primary-hover); }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+    .optional { font-weight: 400; color: var(--color-muted); }
+    .status { margin-top: 0.75rem; min-height: 1.5rem; }
+    .admin-only { border-style: dashed; }
+    @media (max-width: 1023px) {
+      header, main { padding: 0.75rem; }
+      .grid { grid-template-columns: 1fr; }
+      button, input, select, textarea { min-height: 44px; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Staff Dashboard</h1>
+    <p class="banner">Signed in as <strong>{{ identity.email }}</strong> · role <strong>{{ identity.role }}</strong></p>
+  </div>
+  <p><a href="/events/">Public site</a></p>
+</header>
+<main>
+  {% for name, items in groups.items() %}
+  <section class="card" aria-labelledby="group-{{ name }}">
+    <h2 id="group-{{ name }}">{{ name.replace("_", " ").title() }} ({{ items | length }})</h2>
+    {% if items %}
+    <ul>
+      {% for draft in items %}
+      <li><a href="/admin/drafts/{{ draft.id }}">{{ draft.title }}</a> · revision {{ draft.revision }}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>No items.</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+
+  <div class="grid">
+    <section class="card">
+      <h2>Event edit</h2>
+      <form data-endpoint="/admin/drafts" data-kind="event">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="event-id">Event ID</label>
+        <input id="event-id" name="event_id" required>
+        <label for="event-title">Title</label>
+        <input id="event-title" name="title" required>
+        <label for="event-summary">Summary <span class="optional">(optional)</span></label>
+        <textarea id="event-summary" name="summary"></textarea>
+        <label for="event-date">Date <span class="optional">(optional)</span></label>
+        <input id="event-date" name="date" type="date">
+        <label for="event-venue">Venue <span class="optional">(optional)</span></label>
+        <input id="event-venue" name="venue">
+        <label for="event-youtube">YouTube recording link <span class="optional">(optional)</span></label>
+        <input id="event-youtube" name="youtube" type="url">
+        <button type="submit">Submit event draft</button>
+        <p class="status" role="status"></p>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Programme edit</h2>
+      <form data-endpoint="/admin/drafts" data-kind="programme">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="programme-id">Programme ID</label>
+        <input id="programme-id" name="event_id" required>
+        <label for="programme-name">Title</label>
+        <input id="programme-name" name="title" required>
+        <label for="programme-day">Day <span class="optional">(optional)</span></label>
+        <input id="programme-day" name="day">
+        <label for="programme-start">Start time <span class="optional">(optional)</span></label>
+        <input id="programme-start" name="start_time" type="time">
+        <label for="programme-end">End time <span class="optional">(optional)</span></label>
+        <input id="programme-end" name="end_time" type="time">
+        <button type="submit">Submit programme draft</button>
+        <p class="status" role="status"></p>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Gallery upload</h2>
+      <form data-endpoint="/admin/gallery/replacements" data-kind="gallery">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="gallery-event">Event ID</label>
+        <input id="gallery-event" name="event_id" required>
+        <label for="gallery-files">Images</label>
+        <input id="gallery-files" name="files" type="file" accept="image/*" multiple required>
+        <button type="submit">Upload private gallery replacement</button>
+        <p class="status" role="status"></p>
+      </form>
+    </section>
+
+    {% if is_admin %}
+    <section class="card admin-only">
+      <h2>Cleanup status</h2>
+      <form data-endpoint="/admin/cleanup" data-kind="cleanup">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="cleanup-draft">Draft ID</label>
+        <input id="cleanup-draft" name="draft_id" required>
+        <label for="cleanup-reason">Reason <span class="optional">(optional)</span></label>
+        <input id="cleanup-reason" name="reason">
+        <button type="submit">Request cleanup</button>
+        <p class="status" role="status"></p>
+      </form>
+    </section>
+    {% endif %}
+  </div>
+</main>
+<script>
+(() => {
+  const csrf = document.querySelector('meta[name="csrf-token"]').content;
+  const toBase64 = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",", 2)[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+  document.querySelectorAll("form[data-endpoint]").forEach((form) => {
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const status = form.querySelector(".status");
+      const kind = form.dataset.kind;
+      const values = new FormData(form);
+      let payload = {};
+      if (kind === "gallery") {
+        const files = values.getAll("files");
+        const images = [];
+        for (const file of files) {
+          images.push({ filename: file.name, data_base64: await toBase64(file) });
+        }
+        payload = { event_id: values.get("event_id"), images };
+      } else if (kind === "cleanup") {
+        payload = { draft_id: values.get("draft_id"), reason: values.get("reason") };
+      } else {
+        const details = {};
+        for (const key of ["summary", "date", "venue", "day", "start_time", "end_time"]) {
+          if (values.get(key)) details[key] = values.get(key);
+        }
+        payload = {
+          event_id: values.get("event_id"),
+          title: values.get("title"),
+          change_type: "content",
+          details,
+          video_links: values.get("youtube") ? [values.get("youtube")] : [],
+        };
+      }
+      try {
+        const response = await fetch(form.dataset.endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        status.textContent = response.ok ? "Saved." : (result.error?.message || "Request failed.");
+        if (response.ok) form.reset();
+      } catch (error) {
+        status.textContent = "Request failed.";
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>

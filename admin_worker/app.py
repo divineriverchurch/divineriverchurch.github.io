@@ -7,7 +7,10 @@ import re
 import threading
 import uuid
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Mapping, Protocol
+
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from scripts.event_videos import EventVideoError, youtube_video_id
 
@@ -31,7 +34,7 @@ from .gallery_media import (
     GalleryValidationError,
     LocalGalleryStorage,
 )
-from .github_app import GitHubAppError, GitHubPR
+from .github_app import GitHubAppError, GitHubPR, public_payload_sha256
 from .rbac import require_permission
 
 
@@ -243,13 +246,35 @@ class AdminAPI:
             guard_mock_auth(config, self.environ)
         self.authenticator = authenticator or build_authenticator(config, self.environ)
         self.csrf = CsrfProtector(config)
+        from .store import CleanupStore as SQLiteCleanupStore
+        from .store import DraftStore as SQLiteDraftStore
+
         self.github = github
         self.audit = audit or AuditLog(config.audit_path, config.clock)
-        self.drafts = drafts or DraftStore()
-        self.cleanups = cleanups or CleanupStore()
+        data_dir = Path(config.data_dir) if config.data_dir else None
+        database_path = (
+            Path(config.database_path)
+            if config.database_path
+            else (data_dir / "admin.sqlite3" if data_dir else None)
+        )
+        self.drafts = drafts or SQLiteDraftStore(database_path)
+        self.cleanups = cleanups or SQLiteCleanupStore(database_path)
+        self.templates = Environment(
+            loader=FileSystemLoader(str(Path(__file__).parent / "templates")),
+            autoescape=select_autoescape(["html"]),
+        )
+        self.private_media_dir = (
+            Path(config.private_media_dir)
+            if config.private_media_dir
+            else (data_dir / "media" if data_dir else None)
+        )
         self.gallery = gallery
-        if self.gallery is None and (gallery_storage is not None or config.gallery_backup_root):
-            storage = gallery_storage or LocalGalleryStorage(config.gallery_backup_root or "")
+        media_root = config.gallery_backup_root or self.private_media_dir
+        if self.gallery is None and (gallery_storage is not None or media_root):
+            storage = gallery_storage or LocalGalleryStorage(
+                str(media_root),
+                private_backups_enabled=bool(config.gallery_backup_root),
+            )
             self.gallery = GalleryService(
                 storage,
                 audit=self.audit,
@@ -301,8 +326,15 @@ class AdminAPI:
     ) -> Response:
         if method == "POST" and route == "/admin/session":
             return self._session(identity)
+        if method == "GET" and route == "/admin":
+            return self._staff_dashboard(identity)
+        match = re.fullmatch(r"/admin/(?:drafts|preview)/([A-Za-z0-9_-]+)", route)
+        if method == "GET" and match:
+            return self._staff_draft(identity, match.group(1))
         if method == "GET" and route == "/admin/drafts":
             return self._read_drafts(identity)
+        if method == "POST" and route == "/admin/reject":
+            return self._reject_content(identity, body)
         if method == "POST" and route == "/admin/drafts":
             return self._submit_draft(identity, body)
         if method == "POST" and route == "/admin/preview":
@@ -348,6 +380,61 @@ class AdminAPI:
             },
         )
 
+    def _html(self, status: int, html: str) -> Response:
+        return Response(
+            status,
+            {"html": html},
+            {
+                "Content-Type": "text/html; charset=utf-8",
+                "Cache-Control": "no-store, private",
+            },
+        )
+
+    def _can_read_draft(self, identity: Identity, draft: Mapping[str, Any]) -> bool:
+        if identity.role in {"content_approver", "administrator"}:
+            return True
+        return draft.get("created_by") == identity.email
+
+    def _staff_dashboard(self, identity: Identity) -> Response:
+        require_permission(identity, "read_drafts")
+        drafts = self.drafts.list_for(identity)
+        groups = {"pending": [], "preview_requested": [], "approved": [], "rejected": []}
+        for draft in drafts:
+            status = draft.get("status", "draft")
+            if status in {"draft", "pending"}:
+                groups["pending"].append(draft)
+            elif status in groups:
+                groups[status].append(draft)
+            elif status in {"preview_ready", "preview"}:
+                groups["preview_requested"].append(draft)
+        html = self.templates.get_template("staff_dashboard.html").render(
+            identity=identity,
+            groups=groups,
+            csrf_token=self.csrf.issue(identity),
+            can_approve=identity.role in {"content_approver", "administrator"},
+            is_admin=identity.role == "administrator",
+        )
+        return self._html(200, html)
+
+    def _staff_draft(self, identity: Identity, draft_id: str) -> Response:
+        require_permission(identity, "read_drafts")
+        draft = self._draft(draft_id)
+        if not self._can_read_draft(identity, draft):
+            raise ForbiddenError("You cannot read this private draft.")
+        can_approve = (
+            identity.role in {"content_approver", "administrator"}
+            and draft.get("created_by") != identity.email
+            and draft.get("status") == "preview_requested"
+        )
+        html = self.templates.get_template("staff_draft.html").render(
+            identity=identity,
+            draft=draft,
+            csrf_token=self.csrf.issue(identity),
+            can_approve=can_approve,
+            is_admin=identity.role == "administrator",
+        )
+        return self._html(200, html)
+
     def _read_drafts(self, identity: Identity) -> Response:
         require_permission(identity, "read_drafts")
         return Response(200, {"drafts": self.drafts.list_for(identity)})
@@ -373,6 +460,11 @@ class AdminAPI:
         video_links = _validate_video_links(payload.get("video_links"))
         media_requests = _validate_media_requests(payload.get("media_requests"))
         now = utc_timestamp(self.config.clock)
+        idempotency_key = _optional_string(payload.get("request_id"), "request_id", maximum=120)
+        if idempotency_key:
+            existing = self.drafts.find_by_idempotency(idempotency_key)
+            if existing is not None:
+                return Response(200, {"draft": existing, "idempotent": True})
         draft_id = uuid.uuid4().hex
         draft: dict[str, Any] = {
             "id": draft_id,
@@ -395,26 +487,11 @@ class AdminAPI:
             "commit_sha": None,
             "pr_number": None,
             "pr_url": None,
+            "revision": 1,
+            "idempotency_key": idempotency_key,
         }
-        if self.github is None:
-            raise ConfigurationError("The GitHub App adapter is not configured.")
-        result = self.github.create_draft_pr(draft)
-        draft.update(
-            {
-                "branch": result.branch,
-                "commit_sha": result.commit_sha,
-                "pr_number": result.pr_number,
-                "pr_url": result.pr_url,
-            }
-        )
         stored = self.drafts.create(draft)
-        self._record(
-            identity,
-            "draft_submitted",
-            draft_id,
-            result.commit_sha,
-            {"event_id": event_id, "pr_number": result.pr_number},
-        )
+        self._record(identity, "draft_submitted", draft_id, None, {"event_id": event_id})
         return Response(201, {"draft": stored})
 
     def _request_preview(self, identity: Identity, body: bytes) -> Response:
@@ -435,6 +512,7 @@ class AdminAPI:
                 "preview_requested_by": identity.email,
                 "preview_requested_at": now,
             },
+            expected_revision=draft.get("revision"),
         )
         self._record(identity, "preview_requested", draft_id, draft.get("commit_sha"), {})
         return Response(202, {"draft": updated})
@@ -449,6 +527,8 @@ class AdminAPI:
         if draft["status"] != "preview_requested":
             raise ConflictError("A preview must be requested before content approval.")
         now = utc_timestamp(self.config.clock)
+        approved_revision = int(draft.get("revision", 1)) + 1
+        approved_hash = public_payload_sha256(draft)
         updated = self.drafts.update(
             draft_id,
             {
@@ -456,10 +536,50 @@ class AdminAPI:
                 "approval_status": "approved",
                 "approved_by": identity.email,
                 "approved_at": now,
+                "approved_revision": approved_revision,
+                "approved_content_sha256": approved_hash,
                 "updated_at": now,
             },
+            expected_revision=draft.get("revision"),
         )
-        self._record(identity, "content_approved", draft_id, draft.get("commit_sha"), {})
+        if self.github is not None:
+            result = self.github.create_draft_pr(updated)
+            updated = self.drafts.attach_pr(
+                draft_id,
+                {
+                    "branch": result.branch,
+                    "commit_sha": result.commit_sha,
+                    "pr_number": result.pr_number,
+                    "pr_url": result.pr_url,
+                },
+            )
+        self._record(identity, "content_approved", draft_id, updated.get("commit_sha"), {})
+        return Response(200, {"draft": updated})
+
+    def _reject_content(self, identity: Identity, body: bytes) -> Response:
+        require_permission(identity, "approve_content")
+        payload = self._json_body(body)
+        draft_id = _require_string(payload.get("draft_id"), "draft_id", maximum=80)
+        draft = self._draft(draft_id)
+        if draft["created_by"] == identity.email:
+            raise ForbiddenError("Self-review is not permitted.")
+        if draft["status"] not in {"preview_requested", "approved"}:
+            raise ConflictError("This draft is not in a reviewable state.")
+        reason = _optional_string(payload.get("reason"), "reason", maximum=500)
+        now = utc_timestamp(self.config.clock)
+        updated = self.drafts.update(
+            draft_id,
+            {
+                "status": "rejected",
+                "approval_status": "rejected",
+                "rejected_by": identity.email,
+                "rejected_at": now,
+                "rejection_reason": reason,
+                "updated_at": now,
+            },
+            expected_revision=draft.get("revision"),
+        )
+        self._record(identity, "content_rejected", draft_id, draft.get("commit_sha"), {})
         return Response(200, {"draft": updated})
 
     def _request_cleanup(self, identity: Identity, body: bytes) -> Response:

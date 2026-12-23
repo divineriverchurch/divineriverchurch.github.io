@@ -25,7 +25,8 @@ from admin_worker.auth import (
     MockAuthForbidden,
     StaticJwksProvider,
 )
-from admin_worker.github_app import GitHubAppAdapter, GitHubAppError
+from admin_worker.github_app import GitHubAppAdapter, GitHubAppError, public_payload_sha256
+from admin_worker.store import DraftStore
 
 ISSUER = "https://divine-river-test.cloudflareaccess.com"
 AUDIENCE = "divine-river-admin-test"
@@ -121,7 +122,7 @@ class FakeGitHub:
 
         draft_id = draft["id"]
         return GitHubPR(
-            branch=f"admin/{draft_id}",
+            branch=f"approved-update/{draft_id}",
             commit_sha="c0ffee1234567890",
             pr_number=42,
             pr_url=f"https://github.com/divine-river/test-site/pull/42",
@@ -133,7 +134,7 @@ def make_api(cfg=None, *, github=None, audit=None, environ=None):
     return AdminAPI(
         cfg,
         github=github if github is not None else FakeGitHub(),
-        audit=audit if audit is not None else AuditLog(clock=cfg.clock),
+        audit=audit if audit is not None else AuditLog(cfg.audit_path, cfg.clock),
         environ={} if environ is None else environ,
     )
 
@@ -326,12 +327,12 @@ def test_AT21_role_separation_and_server_derived_approval_metadata():
     assert cleanup.status == 403
     assert cleanup_approval.status == 403
     assert code_change.status == 403
-    assert len(github.calls) == 1
+    assert len(github.calls) == 0
     assert api.drafts.count() == 1
     assert [entry.action for entry in audit.entries] == ["draft_submitted"]
     assert audit.entries[0].actor == "editor@example.test"
     assert audit.entries[0].role == "media_editor"
-    assert audit.entries[0].commit_sha == "c0ffee1234567890"
+    assert audit.entries[0].commit_sha is None
 
     forged_role = api.handle(
         "POST",
@@ -393,9 +394,9 @@ def test_AT22_editor_to_approver_flow_creates_draft_pr_and_audit_trail():
     call = github.calls[0]
     assert call["created_by"] == "editor@example.test"
     assert call["source_revision"] == SOURCE_REVISION
-    assert draft["branch"] == f"admin/{draft_id}"
-    assert draft["pr_number"] == 42
-    assert draft["commit_sha"] == "c0ffee1234567890"
+    assert approved["branch"] == f"approved-update/{draft_id}"
+    assert approved["pr_number"] == 42
+    assert approved["commit_sha"] == "c0ffee1234567890"
 
     actions = [entry.action for entry in audit.entries]
     assert actions == ["draft_submitted", "preview_requested", "content_approved"]
@@ -411,7 +412,7 @@ def test_AT22_editor_to_approver_flow_creates_draft_pr_and_audit_trail():
     ]
     assert all(entry.source_revision == SOURCE_REVISION for entry in audit.entries)
     assert all(entry.utc_timestamp == "2026-12-15T12:00:00Z" for entry in audit.entries)
-    assert all(entry.commit_sha == "c0ffee1234567890" for entry in audit.entries)
+    assert [entry.commit_sha for entry in audit.entries] == [None, None, "c0ffee1234567890"]
     assert audit.verify() is True
 
 
@@ -476,17 +477,21 @@ def test_AT22_github_app_adapter_creates_authenticated_draft_pr():
         base_branch="joels-branch",
         transport=transport,
     )
-    result = adapter.create_draft_pr(
-        {
-            "id": "draft123",
-            "event_id": "his-touch-worship-experience-2026",
-            "title": "Draft title",
-            "created_by": "editor@example.test",
-            "source_revision": SOURCE_REVISION,
-        }
-    )
+    draft = {
+        "id": "draft123",
+        "event_id": "his-touch-worship-experience-2026",
+        "title": "Draft title",
+        "created_by": "editor@example.test",
+        "source_revision": SOURCE_REVISION,
+        "revision": 1,
+        "approval_status": "approved",
+        "approved_by": "approver@example.test",
+        "approved_revision": 1,
+    }
+    draft["approved_content_sha256"] = public_payload_sha256(draft)
+    result = adapter.create_draft_pr(draft)
 
-    assert result.branch == "admin/draft123"
+    assert result.branch == "approved-update/draft123"
     assert result.commit_sha == "commit-sha"
     assert result.pr_number == 7
     assert transport.requests[0][0] == "POST"
@@ -495,7 +500,7 @@ def test_AT22_github_app_adapter_creates_authenticated_draft_pr():
     assert jwt.decode(app_jwt, options={"verify_signature": False})["iss"] == "12345"
     pull = transport.requests[-1][3]
     assert pull["draft"] is True
-    assert pull["head"] == "admin/draft123"
+    assert pull["head"] == "approved-update/draft123"
     assert pull["base"] == "joels-branch"
     encoded_draft = transport.requests[-2][3]["content"]
     decoded_draft = json.loads(base64.b64decode(encoded_draft))
@@ -505,16 +510,7 @@ def test_AT22_github_app_adapter_creates_authenticated_draft_pr():
     assert "editor@example.test" not in transport.requests[-1][3]["body"]
 
 
-def test_WP5_github_adapter_rejects_main_and_redacts_staff_emails():
-    with pytest.raises(GitHubAppError):
-        GitHubAppAdapter(
-            app_id="12345",
-            installation_id="67890",
-            private_key=PRIVATE_PEM,
-            repository="divine-river/test-site",
-            base_branch="main",
-        )
-
+def test_WP5_github_adapter_allows_main_only_for_approved_public_pr():
     class RecordingTransport:
         def __init__(self):
             self.requests = []
@@ -526,7 +522,7 @@ def test_WP5_github_adapter_rejects_main_and_redacts_staff_emails():
             if "/git/ref/heads/" in url:
                 return 200, {"object": {"sha": "base-sha"}}
             if url.endswith("/git/refs"):
-                return 201, {"ref": "refs/heads/admin/test"}
+                return 201, {"ref": "refs/heads/approved-update/test"}
             if "/contents/" in url:
                 return 201, {"commit": {"sha": "commit-sha"}}
             if url.endswith("/pulls"):
@@ -542,32 +538,56 @@ def test_WP5_github_adapter_rejects_main_and_redacts_staff_emails():
         installation_id="67890",
         private_key=PRIVATE_PEM,
         repository="divine-river/test-site",
-        base_branch="joels-branch",
+        base_branch="main",
         transport=transport,
     )
-    adapter.create_draft_pr(
-        {
-            "id": "draft456",
-            "event_id": "his-touch-worship-experience-2026",
-            "title": "Contact editor@example.test",
-            "details": {"owner": "Admin@Example.Test"},
-            "created_by": "editor@example.test",
-            "created_by_role": "media_editor",
-            "approved_by": "approver@example.test",
-            "source_revision": SOURCE_REVISION,
-        }
-    )
+    unapproved = {
+        "id": "draft456",
+        "event_id": "his-touch-worship-experience-2026",
+        "title": "Unapproved",
+        "created_by": "editor@example.test",
+    }
+    with pytest.raises(GitHubAppError):
+        adapter.create_draft_pr(unapproved)
 
+    approved = {
+        "id": "draft456",
+        "event_id": "his-touch-worship-experience-2026",
+        "title": "Contact editor@example.test",
+        "details": {
+            "owner": "Admin@Example.Test",
+            "private_notes": "PRIVATE_NOTE_APPROVAL_7Q",
+        },
+        "created_by": "editor@example.test",
+        "created_by_role": "media_editor",
+        "approved_by": "approver@example.test",
+        "approval_status": "approved",
+        "approved_revision": 2,
+        "revision": 2,
+        "source_revision": SOURCE_REVISION,
+    }
+    approved["approved_content_sha256"] = public_payload_sha256(approved)
+    result = adapter.create_draft_pr(approved)
+
+    assert result.branch == "approved-update/draft456"
+    assert transport.requests[1][1].endswith("/git/ref/heads/main")
     encoded = transport.requests[-2][3]["content"]
     committed = base64.b64decode(encoded).decode("utf-8")
     assert "editor@example.test" not in committed.lower()
     assert "approver@example.test" not in committed.lower()
-    assert "[redacted-email]" in committed
-
+    assert "PRIVATE_NOTE_APPROVAL_7Q" not in committed
+    assert "created_by" not in committed
+    assert "approved_by" not in committed
+    assert all(
+        "admin-drafts/" not in request[1]
+        for request in transport.requests
+    )
     pull = transport.requests[-1][3]
-    assert "editor@example.test" not in pull["title"].lower()
+    assert pull["base"] == "main"
+    assert pull["head"] == "approved-update/draft456"
+    assert pull["draft"] is True
+    assert "@example.test" not in pull["title"].lower()
     assert "@example.test" not in pull["body"].lower()
-    assert "[redacted-email]" in pull["title"]
 
 
 def test_REG05_public_build_excludes_admin_secrets_and_private_drafts(tmp_path):
@@ -607,3 +627,126 @@ def test_REG05_public_build_excludes_admin_secrets_and_private_drafts(tmp_path):
     assert not (build.DIST_DIR / "admin").exists()
     assert api.drafts.get(submitted.body["draft"]["id"])["title"] == marker
     assert tmp_path.exists()
+
+
+def test_Task4_staff_ui_is_accessible_and_role_scoped():
+    api = make_api()
+    response = api.handle(
+        "GET", "/admin", cf_headers(token("editor@example.test"))
+    )
+    assert response.status == 200
+    html = response.body["html"]
+    assert '<meta name="viewport"' in html
+    assert 'name="csrf_token"' in html
+    assert '<label for="event-id">' in html
+    assert '<label for="programme-id">' in html
+    assert '<label for="gallery-files">' in html
+    assert "@media (max-width: 1023px)" in html
+    assert "Cleanup status" not in html
+    assert response.headers["Cache-Control"] == "no-store, private"
+
+    admin_api = make_api()
+    admin_html = admin_api.handle(
+        "GET", "/admin", cf_headers(token("admin@example.test"))
+    ).body["html"]
+    assert "Cleanup status" in admin_html
+
+
+def test_Task4_private_draft_read_isolation():
+    cfg = config(role_map={**ROLE_MAP, "editor2@example.test": "media_editor"})
+    api = make_api(cfg)
+    draft_id = submit(api, session(api, "editor@example.test")).body["draft"]["id"]
+
+    other_editor = api.handle(
+        "GET",
+        f"/admin/drafts/{draft_id}",
+        cf_headers(token("editor2@example.test")),
+    )
+    assert other_editor.status == 403
+    approver = api.handle(
+        "GET",
+        f"/admin/drafts/{draft_id}",
+        cf_headers(token("approver@example.test")),
+    )
+    assert approver.status == 200
+    assert "Protected preview" in approver.body["html"]
+    unauthenticated = api.handle("GET", f"/admin/drafts/{draft_id}", {})
+    assert unauthenticated.status == 401
+
+
+def test_Task4_sqlite_state_survives_restart(tmp_path):
+    cfg = config(
+        database_path=str(tmp_path / "admin.sqlite3"),
+        audit_path=str(tmp_path / "audit.jsonl"),
+    )
+    api = make_api(cfg)
+    draft_id = submit(api, session(api, "editor@example.test")).body["draft"]["id"]
+    preview = api.handle(
+        "POST",
+        "/admin/preview",
+        {**cf_headers(token("editor@example.test")), "X-CSRF-Token": session(api, "editor@example.test")},
+        body_bytes({"draft_id": draft_id}),
+    )
+    assert preview.status == 202
+    assert api.audit.verify() is True
+
+    restarted = make_api(cfg)
+    draft = restarted.drafts.get(draft_id)
+    assert draft is not None
+    assert draft["status"] == "preview_requested"
+    assert restarted.audit.verify() is True
+    assert len(restarted.audit.entries) == 2
+
+
+def test_Task4_sqlite_conflict_and_idempotency(tmp_path):
+    store = DraftStore(tmp_path / "admin.sqlite3")
+    draft = store.create(
+        {
+            "id": "concurrent",
+            "created_by": "editor@example.test",
+            "status": "draft",
+            "revision": 1,
+            "created_at": "2026-12-23T00:00:00Z",
+        }
+    )
+    revision = draft["revision"]
+    store.update("concurrent", {"title": "first"}, expected_revision=revision)
+    with pytest.raises(Exception) as conflict:
+        store.update("concurrent", {"title": "second"}, expected_revision=revision)
+    assert "changed since" in str(conflict.value)
+    assert store.get("concurrent")["title"] == "first"
+
+    api = make_api()
+    csrf = session(api, "editor@example.test")
+    first = submit(api, csrf, request_id="idem-1")
+    second = submit(api, csrf, request_id="idem-1")
+    assert first.status == 201
+    assert second.status == 200
+    assert second.body["idempotent"] is True
+    assert api.drafts.count() == 1
+
+
+def test_Task5_failed_pr_keeps_draft_recoverable():
+    api = make_api(github=FakeGitHub(fail=True))
+    csrf = session(api, "editor@example.test")
+    draft_id = submit(api, csrf).body["draft"]["id"]
+    preview = api.handle(
+        "POST",
+        "/admin/preview",
+        {**cf_headers(token("editor@example.test")), "X-CSRF-Token": csrf},
+        body_bytes({"draft_id": draft_id}),
+    )
+    assert preview.status == 202
+    approver_csrf = session(api, "approver@example.test")
+    approval = api.handle(
+        "POST",
+        "/admin/approve",
+        {**cf_headers(token("approver@example.test")), "X-CSRF-Token": approver_csrf},
+        body_bytes({"draft_id": draft_id}),
+    )
+    assert approval.status == 502
+    recovered = api.drafts.get(draft_id)
+    assert recovered is not None
+    assert recovered["status"] == "approved"
+    assert recovered["branch"] is None
+    assert "simulated failure" not in str(approval.body)
