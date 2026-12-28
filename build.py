@@ -16,6 +16,7 @@ from scripts.event_lifecycle import (
     compute_event_collections,
     compute_event_status,
     enrich_event_for_display,
+    evaluate_event_lifecycle,
 )
 from scripts.event_sessions import SessionError, validate_event_sessions
 from scripts.event_videos import (
@@ -1808,6 +1809,34 @@ def validate_sermons(
 # EVENTS.JSON VALIDATION
 # ============================================================
 
+def report_event_lifecycle_diagnostics(
+    records: list[dict[str, Any]],
+    policy: dict[str, Any] | None = None,
+    build_now: Any = None,
+) -> None:
+    if policy is None:
+        policy = load_event_policy()
+    if build_now is None:
+        build_now = _resolve_build_now()
+    for event in records:
+        if not isinstance(event, dict):
+            continue
+        event_id = event.get("id") or "unknown"
+        try:
+            status = evaluate_event_lifecycle(event, policy, build_now)
+        except SessionError as exc:
+            message = f"Event '{event_id}' lifecycle: invalid sessions: {exc}"
+            if message not in warnings:
+                warn(message)
+            continue
+        if not status.get("validation_errors") and event.get("published") is not True:
+            continue
+        for diagnostic in status.get("diagnostics") or []:
+            message = f"Event '{event_id}' lifecycle: {diagnostic}"
+            if message not in warnings:
+                warn(message)
+
+
 def validate_events(
     data: dict[str, Any],
 ) -> None:
@@ -1834,6 +1863,8 @@ def validate_events(
             "events.json currently contains "
             "no events."
         )
+
+    report_event_lifecycle_diagnostics(records)
 
     for event in published_only(
         records
@@ -2565,35 +2596,54 @@ def prepare_context(
     # Events
     # --------------------------------------------------------
 
-    events = published_only(
-        [
-            item
-            for item in data["events"].get(
-                "events",
-                [],
-            )
-            if isinstance(item, dict)
-        ]
-    )
-
-    events.sort(
-        key=lambda item: (
-            item.get("date")
-            or ""
+    event_records = [
+        item
+        for item in data["events"].get(
+            "events",
+            [],
         )
+        if isinstance(item, dict)
+    ]
+    report_event_lifecycle_diagnostics(
+        event_records,
+        event_policy,
+        build_now,
     )
 
     display_events = []
-    for event in events:
+    for event in event_records:
         event_id = event.get("id", "unknown")
         try:
+            status = evaluate_event_lifecycle(
+                event,
+                event_policy,
+                build_now,
+            )
+            if not status["is_public_eligible"] or status["temporal"] not in (
+                "Upcoming",
+                "Ongoing",
+                "Previous",
+            ):
+                continue
             display_events.append(
-                enrich_event_for_display(event, event_policy, build_now)
+                enrich_event_for_display(
+                    event,
+                    event_policy,
+                    build_now,
+                    status=status,
+                )
             )
         except SessionError as exc:
             fail(
                 f"Event '{event_id}' has invalid sessions: {exc}"
             )
+
+    display_events.sort(
+        key=lambda item: (
+            item.get("date")
+            or ""
+        )
+    )
     events = display_events
 
     # --------------------------------------------------------
@@ -2601,10 +2651,7 @@ def prepare_context(
     # --------------------------------------------------------
 
     event_collections = compute_event_collections(
-        data["events"].get(
-            "events",
-            [],
-        ),
+        event_records,
         event_policy,
         build_now,
     )

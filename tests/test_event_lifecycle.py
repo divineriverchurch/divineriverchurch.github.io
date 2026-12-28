@@ -140,6 +140,7 @@ def test_AT10_event_leaves_home_upcoming_moves_to_previous():
         "end_date": (date.today() - timedelta(days=2)).isoformat(),
         "start_time": "10:00",
         "published": True,
+        "historical_approved": True,
         "editorial": "approved",
         "admin_state": "scheduled",
     }
@@ -169,6 +170,7 @@ def test_AT12_late_missed_scheduler_recomputes_state():
             "end_date": (date.today() - timedelta(days=90)).isoformat(),
             "start_time": "10:00",
             "published": True,
+            "historical_approved": True,
             "editorial": "approved",
             "admin_state": "scheduled",
         },
@@ -199,6 +201,7 @@ def _completed_event(event_id: str, final_date: str) -> dict:
         "end_date": final_date,
         "start_time": "10:00",
         "published": True,
+        "historical_approved": True,
         "editorial": "approved",
         "admin_state": "scheduled",
     }
@@ -359,6 +362,7 @@ def test_Task2_date_only_event_is_active_on_its_date():
         "date": "2026-12-23",
         "end_date": "2026-12-23",
         "published": True,
+        "historical_approved": True,
         "editorial": "approved",
         "admin_state": "scheduled",
     }
