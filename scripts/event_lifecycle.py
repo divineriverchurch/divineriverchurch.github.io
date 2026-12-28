@@ -27,7 +27,14 @@ KNOWN_FIXTURE_SHA256 = frozenset(
         "6f2253c7c715bd9d82a4dda92a21e0f9636fe8c4acf85146fb4eff519b21f80d",
     }
 )
+KNOWN_FIXTURE_NORMALIZED_SHA256 = frozenset(
+    {
+        "4126cd5d157da4e1533132f863a256d6e8e40181f58ec93595114ac4ee17fb5c",
+        "091e65c9eac036cad836138a47fb5e6fd3d2b40b8e67a56411d8992dff08be93",
+    }
+)
 FIXTURE_SOURCE_REF_PREFIXES = ("events_2026_",)
+FIXTURE_ID_PREFIXES = ("test-event-", "test-fixture-")
 DISALLOWED_STATES = frozenset(
     {
         "draft",
@@ -61,9 +68,7 @@ def is_test_fixture_event(event: dict[str, Any]) -> bool:
     if any(source_ref.startswith(prefix) for prefix in FIXTURE_SOURCE_REF_PREFIXES):
         return True
     event_id = str(event.get("id") or "")
-    if event.get("source_year") and event_id.startswith(
-        ("test-event-", "test-fixture-")
-    ):
+    if event_id.startswith(FIXTURE_ID_PREFIXES):
         return True
     return False
 

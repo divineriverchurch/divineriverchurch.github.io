@@ -200,7 +200,8 @@ PY
 
 ## Correction-plan schema notes
 
-- Planner JSON contract: top-level `year`, `count`, and `events`. Declared year/count are checked against actual rows; year-crossing events may end in `year + 1`. CSV input requires `--source-year` when the year is not encoded.
-- Fixture guards are content-based (SHA-256 fingerprints plus explicit fixture metadata), not a hardcoded year exclusion. `events_2026` stays a fixture even when renamed or copied.
+- Planner JSON contract: top-level `year`, `count`, and `events`. Declared year/count are checked against actual rows; year-crossing events may end in `year + 1`, and annual planners may include next-year dates within that window. JSON rows must be objects, declared year/count must be integers, and JSON input can infer an undeclared year from row dates only when all dated rows agree. CSV input requires `--source-year` when the year is not encoded.
+- Fixture guards are content-based (SHA-256 fingerprints, normalized row fingerprints, and explicit fixture metadata), not a hardcoded year exclusion. `events_2026` stays a fixture even when renamed, copied, or re-serialized.
+- Publishing rejects declared-count mismatches, unknown planner fields, fixture metadata, conflicting row `source_year` values, and unverified rows. Future-year calendar rows keep their planner `source_year` while dates are evaluated in `Africa/Kampala` by the event lifecycle.
 - Staging writes separate staged event records and a validation report; canonical `src/data/events.json` is untouched during dry runs.
 - Event lifecycle uses one normalized contract: explicit approved editorial state, permitted administrative state, non-fixture, then temporal boundaries. Unknown states are excluded. Date-only events run from `00:00` on `date` to exclusive `00:00` on `end_date + 1 day`.

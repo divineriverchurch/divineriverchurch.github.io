@@ -18,7 +18,7 @@ Full suite command:
 python3 -m pytest -q -rs
 ```
 
-Latest result: `100 passed, 0 skipped` (verified 2026-12-23).
+Latest result: `108 passed, 0 skipped` (verified 2026-12-28).
 
 Supporting verification:
 
@@ -145,7 +145,17 @@ Still open: Tasks 1-5 and 7 of the correction plan; owner-only Cloudflare/produc
 Commits on `main`: `ddaf21e` (Task 6), `337be81` (Task 1), `24808e6` (Task 2), `a22b595` (Task 4), `a1cfa6c` (Task 5), `2e6415a` (Task 3), `de2acbc` (Task 7), plus the isolated gallery rehearsal commit.
 
 - AT01-AT30 and REG01-REG05: Pass, no skips.
-- Latest full suite: `100 passed`.
+- Latest full suite: `108 passed` (Correction 1 branch, 2026-12-28).
 - Task 3: approved gallery replacement builds an allow-listed public PR payload; local publish records PR status and never claims public deployment from the local switch alone. `tests/test_task3_public_gallery.py` now applies the payload to an isolated temp site copy, builds it, verifies approved image SHA-256 values and unchanged poster bytes, then rehearses failed-build rollback from the verified version.
 - Task 7: scheduled refresh uses the live `Africa/Kampala` clock, queues overlapping runs, deploys only from `refs/heads/main`, and writes a step summary.
 - Owner-only checks remain: `DEC-02` approved 2027 planner, `DEC-03` Cloudflare/Access/GitHub App/private storage/CSRF/deploy hook, `DEC-04` His Touch confirmation, `DEC-05` `00:00` vs `04:00` sign-off, `DEC-06` confirmation, manual screenshots, first live scheduled run, and `prototype-4` tag creation.
+
+
+## Correction 1 - JSON importer and future-year calendars
+
+Branch `prototype-4-final-corrections` hardens the planner JSON importer and future-year calendar handling without modifying the 2026 planner fixtures or live event data.
+
+- Malformed non-object JSON rows, invalid/negative declared year or count, conflicting row `source_year` values, malformed CSV extra columns, count mismatches on publish, and unknown planner fields on publish are rejected.
+- JSON years can be declared, supplied with `--source-year`, inferred from unanimous row metadata, or inferred from unanimous row dates. Next-year dates within the planner window are accepted; dates beyond `year + 1` are rejected.
+- Re-serialized, renamed, or copied 2026 fixtures remain blocked by raw digest, normalized row digest, row fixture IDs/source refs, and explicit fixture metadata. Fixture markers propagate to staged records and lifecycle checks.
+- `tests/test_correction1_importer_and_future_calendars.py` covers future-year JSON import/publish, year inference, malformed JSON, fixture bypass attempts, count/unknown-field publish rejection, and a fixed-clock `Africa/Kampala` lifecycle check for an approved 2027 event.
