@@ -89,6 +89,15 @@ Both skip private storage when `DEC-03` is not provisioned and upload report art
 5. Review the draft PR, allow CI/tests to pass, then merge through the normal owner-approved workflow.
 6. Code, template, or script drafts require `modify_code` permission (administrator or developer) even if submitted by another role.
 
+### Scoped draft idempotency
+
+- `POST /admin/drafts` accepts an optional client `request_id`, scoped by server-derived `(actor_identity, operation, request_id)`. `actor_identity` comes only from the normalized authenticated identity; `operation` is server-derived (`submit_draft`), and client-supplied `created_by`, `actor_identity`, `operation`, and other protected metadata are ignored.
+- The stored payload fingerprint is SHA-256 over normalized `event_id`, `title`, `change_type`, `details`, `video_links`, and `media_requests`; server timestamps are excluded.
+- Same actor, scope, and payload returns `200` with `idempotent: true` and the existing draft only after the same `read_drafts` permission and ownership checks as `GET /admin/drafts/{id}`. A different payload for an existing scoped key returns `409` with `request_id was already used with a different payload`.
+- Different actors using the same `request_id` create separate drafts and cannot read each other's draft ID, private fields, preview, or payload.
+- SQLite enforces one scoped unique index on `(actor_identity, operation, request_id)` and uses `BEGIN IMMEDIATE` plus busy timeout/`IntegrityError` handling for concurrent retries.
+- Before migrating a legacy global-`idempotency_key` database, the store verifies an online backup at `<db>.pre-scoped-idempotency.<timestamp>.bak` without overwriting existing backups, then atomically rebuilds the drafts table and backfills actor identity from the stored creator, operation metadata/default `submit_draft`, request ID from the old key, and the payload hash. Integrity, unique index, row counts, and audit chain are verified; reopening an already migrated database does not rebuild or create another backup.
+
 Audit entries record actor, role, source revision, timestamp, action, and target. Never hand-edit audit logs.
 
 ## Gallery replacement and publishing
@@ -173,7 +182,7 @@ Use this runbook when a staff member changes role, leaves the team, or a credent
 6. Review `ADMIN_AUDIT_PATH` entries for actions by the revoked actor; preserve a copy before any retention cleanup.
 7. Confirm unauthenticated and revoked-email requests receive 401/403 with no side effects (`AT20`).
 8. If private gallery backups are stored externally, rotate access credentials and verify backup hashes before continuing operations.
-9. Run `python3 -m pytest -q` (current suite: 100 tests) and confirm no secrets or staff allow-lists exist in `dist/` (`REG05`).
+9. Run `python3 -m pytest -q` (current suite: 151 tests) and confirm no secrets or staff allow-lists exist in `dist/` (`REG05`).
 
 ## Operational guardrails
 
@@ -192,3 +201,4 @@ Use this runbook when a staff member changes role, leaves the team, or a credent
 - Rollback keeps the verified backup until the public build is confirmed healthy. The 90-day cleanup path still requires a second administrator, reference checks, and complete backup verification.
 - Scheduler `event-lifecycle-refresh.yml` runs daily at `00:00 UTC` / `03:00 EAT`, queues instead of cancelling, and deploys only from `refs/heads/main`. `CLOUDFLARE_DEPLOY_HOOK_URL` comes from encrypted secrets and is never printed. `scripts/trigger_deploy_hook.py` reports acceptance with an explicit build-completion disclaimer.
 - Manual workflows `gallery-backup-verify.yml` and `gallery-cleanup-plan.yml` remain read-only / dry-run only.
+- Draft idempotency keys are actor/operation scoped with a payload hash; legacy global keys migrate only after a verified online backup, and retries recheck ownership/RBAC before returning private draft data.

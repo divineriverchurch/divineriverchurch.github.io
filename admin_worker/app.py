@@ -36,6 +36,14 @@ from .gallery_media import (
     RevisionConflictError,
 )
 from .github_app import GitHubAppError, GitHubPR, public_payload_sha256
+from .idempotency import (
+    DEFAULT_OPERATION,
+    idempotency_payload_hash,
+    normalize_actor_identity,
+    normalize_operation,
+    normalize_request_id,
+    valid_payload_hash,
+)
 from .rbac import require_permission
 
 
@@ -54,6 +62,10 @@ PROTECTED_DRAFT_FIELDS = frozenset(
         "updated_at",
         "source_revision",
         "status",
+        "actor_identity",
+        "operation",
+        "idempotency_key",
+        "idempotency_payload_hash",
     }
 )
 
@@ -77,6 +89,23 @@ class ConflictError(ApiError):
     code = "conflict"
 
 
+def _normalized_draft_scope(draft: Mapping[str, Any]) -> tuple[str, str, str | None]:
+    return (
+        normalize_actor_identity(
+            draft.get("actor_identity") or draft.get("created_by")
+        ),
+        normalize_operation(draft.get("operation"), default=DEFAULT_OPERATION),
+        normalize_request_id(
+            draft.get("request_id") or draft.get("idempotency_key")
+        ),
+    )
+
+
+def _same_actor(left: Any, right: Any) -> bool:
+    normalized_left = normalize_actor_identity(left)
+    return bool(normalized_left) and normalized_left == normalize_actor_identity(right)
+
+
 @dataclass(frozen=True)
 class Response:
     status: int
@@ -93,18 +122,66 @@ class DraftStore:
         self._lock = threading.Lock()
         self._drafts: dict[str, dict[str, Any]] = {}
 
-    def create(self, draft: Mapping[str, Any]) -> dict[str, Any]:
+    def create_idempotent(
+        self,
+        draft: Mapping[str, Any],
+    ) -> tuple[dict[str, Any], bool]:
+        item = copy.deepcopy(dict(draft))
+        item.setdefault("revision", 1)
+        actor_identity, operation, request_id = _normalized_draft_scope(item)
+        payload_hash = idempotency_payload_hash(item)
+        item["actor_identity"] = actor_identity
+        item["operation"] = operation
+        if request_id is not None:
+            item["request_id"] = request_id
+        item["idempotency_payload_hash"] = payload_hash
         with self._lock:
-            draft_id = str(draft["id"])
+            if request_id is not None:
+                for existing in self._drafts.values():
+                    if _normalized_draft_scope(existing) == (
+                        actor_identity,
+                        operation,
+                        request_id,
+                    ):
+                        stored_hash = valid_payload_hash(
+                            existing.get("idempotency_payload_hash")
+                        ) or idempotency_payload_hash(existing)
+                        if stored_hash != payload_hash:
+                            raise ConflictError(
+                                "request_id was already used with a different payload"
+                            )
+                        return copy.deepcopy(existing), False
+            draft_id = str(item["id"])
             if draft_id in self._drafts:
                 raise ConflictError("A draft with this identifier already exists.")
-            self._drafts[draft_id] = copy.deepcopy(dict(draft))
-            return copy.deepcopy(self._drafts[draft_id])
+            self._drafts[draft_id] = item
+            return copy.deepcopy(item), True
+
+    def create(self, draft: Mapping[str, Any]) -> dict[str, Any]:
+        stored, _created = self.create_idempotent(draft)
+        return stored
 
     def get(self, draft_id: str) -> dict[str, Any] | None:
         with self._lock:
             draft = self._drafts.get(draft_id)
             return copy.deepcopy(draft) if draft else None
+
+    def find_by_idempotency(
+        self,
+        actor_identity: str,
+        operation: str,
+        request_id: str,
+    ) -> dict[str, Any] | None:
+        actor = normalize_actor_identity(actor_identity)
+        op = normalize_operation(operation, default=DEFAULT_OPERATION)
+        request = normalize_request_id(request_id)
+        if not actor or request is None:
+            return None
+        with self._lock:
+            for draft in self._drafts.values():
+                if _normalized_draft_scope(draft) == (actor, op, request):
+                    return copy.deepcopy(draft)
+        return None
 
     def update(self, draft_id: str, changes: Mapping[str, Any]) -> dict[str, Any]:
         with self._lock:
@@ -119,7 +196,8 @@ class DraftStore:
             drafts = [
                 copy.deepcopy(draft)
                 for draft in self._drafts.values()
-                if identity.role != "media_editor" or draft["created_by"] == identity.email
+                if identity.role in {"content_approver", "administrator"}
+                or _same_actor(draft.get("created_by"), identity.email)
             ]
         return sorted(drafts, key=lambda item: (item["created_at"], item["id"]))
 
@@ -401,7 +479,7 @@ class AdminAPI:
     def _can_read_draft(self, identity: Identity, draft: Mapping[str, Any]) -> bool:
         if identity.role in {"content_approver", "administrator"}:
             return True
-        return draft.get("created_by") == identity.email
+        return _same_actor(draft.get("created_by"), identity.email)
 
     def _staff_dashboard(self, identity: Identity) -> Response:
         require_permission(identity, "read_drafts")
@@ -467,21 +545,33 @@ class AdminAPI:
         details = _validate_details(payload.get("details"))
         video_links = _validate_video_links(payload.get("video_links"))
         media_requests = _validate_media_requests(payload.get("media_requests"))
-        now = utc_timestamp(self.config.clock)
-        idempotency_key = _optional_string(payload.get("request_id"), "request_id", maximum=120)
-        if idempotency_key:
-            existing = self.drafts.find_by_idempotency(idempotency_key)
-            if existing is not None:
-                return Response(200, {"draft": existing, "idempotent": True})
-        draft_id = uuid.uuid4().hex
-        draft: dict[str, Any] = {
-            "id": draft_id,
+        request_id = normalize_request_id(
+            _optional_string(payload.get("request_id"), "request_id", maximum=120)
+        )
+        actor_identity = normalize_actor_identity(identity.email)
+        operation = normalize_operation(DEFAULT_OPERATION)
+        normalized_fields = {
             "event_id": event_id,
             "title": title,
             "change_type": change_type,
             "details": details,
             "video_links": video_links,
             "media_requests": media_requests,
+        }
+        payload_hash = idempotency_payload_hash(normalized_fields)
+        if request_id:
+            existing = self.drafts.find_by_idempotency(
+                actor_identity,
+                operation,
+                request_id,
+            )
+            if existing is not None:
+                return self._idempotent_retry(identity, existing, payload_hash)
+        now = utc_timestamp(self.config.clock)
+        draft_id = uuid.uuid4().hex
+        draft: dict[str, Any] = {
+            "id": draft_id,
+            **normalized_fields,
             "status": "draft",
             "approval_status": "pending",
             "approved_by": None,
@@ -496,18 +586,46 @@ class AdminAPI:
             "pr_number": None,
             "pr_url": None,
             "revision": 1,
-            "idempotency_key": idempotency_key,
+            "actor_identity": actor_identity,
+            "operation": operation,
+            "request_id": request_id,
+            "idempotency_payload_hash": payload_hash,
         }
-        stored = self.drafts.create(draft)
+        create_idempotent = getattr(self.drafts, "create_idempotent", None)
+        if create_idempotent is not None:
+            stored, created = create_idempotent(draft)
+        else:
+            stored = self.drafts.create(draft)
+            created = True
+        if not created:
+            return self._idempotent_retry(identity, stored, payload_hash)
         self._record(identity, "draft_submitted", draft_id, None, {"event_id": event_id})
         return Response(201, {"draft": stored})
+
+    def _idempotent_retry(
+        self,
+        identity: Identity,
+        existing: Mapping[str, Any],
+        expected_hash: str,
+    ) -> Response:
+        require_permission(identity, "read_drafts")
+        if not self._can_read_draft(identity, existing):
+            raise ForbiddenError("You cannot read this private draft.")
+        stored_hash = valid_payload_hash(existing.get("idempotency_payload_hash"))
+        if stored_hash is None:
+            stored_hash = idempotency_payload_hash(existing)
+        if stored_hash != expected_hash:
+            raise ConflictError("request_id was already used with a different payload")
+        return Response(200, {"draft": copy.deepcopy(dict(existing)), "idempotent": True})
 
     def _request_preview(self, identity: Identity, body: bytes) -> Response:
         require_permission(identity, "request_preview")
         payload = self._json_body(body)
         draft_id = _require_string(payload.get("draft_id"), "draft_id", maximum=80)
         draft = self._draft(draft_id)
-        if identity.role == "media_editor" and draft["created_by"] != identity.email:
+        if identity.role == "media_editor" and not _same_actor(
+            draft["created_by"], identity.email
+        ):
             raise ForbiddenError("You can only request previews for your own drafts.")
         if draft["status"] not in {"draft", "preview_requested"}:
             raise ConflictError("This draft is not in a previewable state.")
@@ -530,7 +648,7 @@ class AdminAPI:
         payload = self._json_body(body)
         draft_id = _require_string(payload.get("draft_id"), "draft_id", maximum=80)
         draft = self._draft(draft_id)
-        if draft["created_by"] == identity.email:
+        if _same_actor(draft["created_by"], identity.email):
             raise ForbiddenError("Self-approval is not permitted.")
         if draft["status"] != "preview_requested":
             raise ConflictError("A preview must be requested before content approval.")
@@ -569,7 +687,7 @@ class AdminAPI:
         payload = self._json_body(body)
         draft_id = _require_string(payload.get("draft_id"), "draft_id", maximum=80)
         draft = self._draft(draft_id)
-        if draft["created_by"] == identity.email:
+        if _same_actor(draft["created_by"], identity.email):
             raise ForbiddenError("Self-review is not permitted.")
         if draft["status"] not in {"preview_requested", "approved"}:
             raise ConflictError("This draft is not in a reviewable state.")

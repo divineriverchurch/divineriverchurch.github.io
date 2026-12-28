@@ -145,7 +145,7 @@ Still open: Tasks 1-5 and 7 of the correction plan; owner-only Cloudflare/produc
 Commits on `main`: `ddaf21e` (Task 6), `337be81` (Task 1), `24808e6` (Task 2), `a22b595` (Task 4), `a1cfa6c` (Task 5), `2e6415a` (Task 3), `de2acbc` (Task 7), plus the isolated gallery rehearsal commit.
 
 - AT01-AT30 and REG01-REG05: Pass, no skips.
-- Latest full suite: `146 passed` (Correction 2 branch, 2026-12-28).
+- Latest full suite: `151 passed` (Correction 5 branch, 2026-12-28).
 - Task 3: approved gallery replacement builds an allow-listed public PR payload; local publish records PR status and never claims public deployment from the local switch alone. `tests/test_task3_public_gallery.py` now applies the payload to an isolated temp site copy, builds it, verifies approved image SHA-256 values and unchanged poster bytes, then rehearses failed-build rollback from the verified version.
 - Task 7: scheduled refresh uses the live `Africa/Kampala` clock, queues overlapping runs, deploys only from `refs/heads/main`, and writes a step summary.
 - Owner-only checks remain: `DEC-02` approved 2027 planner, `DEC-03` Cloudflare/Access/GitHub App/private storage/CSRF/deploy hook, `DEC-04` His Touch confirmation, `DEC-05` `00:00` vs `04:00` sign-off, `DEC-06` confirmation, manual screenshots, first live scheduled run, and `prototype-4` tag creation.
@@ -172,3 +172,16 @@ Branch `prototype-4-final-corrections` centralizes event approval and public eli
 - `tests/test_correction2_event_approval.py` covers full boundary chains, aliases, conflicts, invalid/conflicting overrides, future publish windows, historical gating, build warnings, and fixed-clock rendering on `2026-12-28T18:25:00+03:00`.
 - Existing synthetic past-event fixtures updated with `historical_approved: true` because they intentionally test Previous/archive transitions: `test_AT10_event_leaves_home_upcoming_moves_to_previous`, `test_AT12_late_missed_scheduler_recomputes_state`, `_completed_event` used by WP2 archive tests, `test_Task2_date_only_event_is_active_on_its_date`, and `multi_night_event` in `test_AT09_multi_day_progress_stays_ongoing_between_sessions`. No assertions were weakened, removed, or skipped.
 - Full suite: `146 passed, 0 skipped` (verified 2026-12-28).
+
+
+## Correction 5 - Private draft idempotency isolation
+
+Branch `prototype-4-final-corrections` scopes draft idempotency records to the authenticated actor, server-derived operation, and request ID, and migrates legacy global keys safely.
+
+- `POST /admin/drafts` derives `actor_identity` from the verified normalized identity and `operation` from server routing; forged client identity/operation/protected fields are ignored.
+- Payload SHA-256 fingerprints exclude server timestamps. Same-actor retries with the same payload return `200`/`idempotent: true` only after `read_drafts` and ownership checks; changed payloads return `409` with `request_id was already used with a different payload`.
+- Different actors using the same `request_id` receive isolated drafts and cannot read each other's draft ID, private fields, marker, preview, or payload.
+- SQLite uses a composite unique index on `(actor_identity, operation, request_id)`, `BEGIN IMMEDIATE`, busy timeout, and `IntegrityError` handling. Concurrent same-scope submissions create one draft; different actors both succeed; restart preserves idempotency, conflicts, and the audit hash chain.
+- Legacy global-`idempotency_key` databases are backed up with the SQLite online backup API to `<db>.pre-scoped-idempotency.<timestamp>.bak` (verified, never overwritten), then atomically rebuilt with backfilled actor/operation/request ID/payload hash, preserved rows/audit chain, and no duplicate backup or rebuild on reopen.
+- `tests/test_admin_mvp.py::test_Final5_*` covers actor isolation, forged identity, retry authorization, operation scope, legacy migration/backup/reopen, concurrency/restart, and audit integrity; `tests/test_task5_private_boundary.py` checks scoped idempotency metadata never enters public PR payloads.
+- Full suite: `151 passed, 0 skipped` (verified 2026-12-28).

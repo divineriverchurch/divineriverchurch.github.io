@@ -92,3 +92,12 @@ markers such as `CF_PAGES` exist.
 Every mutating request requires `X-CSRF-Token` issued by `/admin/session`.
 Actor, role, timestamps, source revision, and approval metadata always come from
 verified server context. Client-submitted values for those fields are ignored.
+
+Draft `request_id` idempotency is scoped to the normalized authenticated actor,
+server-derived operation (`submit_draft`), and request ID, with a SHA-256 payload
+fingerprint. Retrying the same payload returns the existing draft only after the
+same ownership and `read_drafts` check as `GET /admin/drafts/{id}`; a different
+payload returns `409` with `request_id was already used with a different payload`.
+Different actors using the same request ID stay isolated. Legacy SQLite databases
+are backed up to `<db>.pre-scoped-idempotency.<timestamp>.bak` before an atomic
+migration that backfills the scoped columns and verifies integrity and row counts.
