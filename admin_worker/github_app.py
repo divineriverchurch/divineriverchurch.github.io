@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import re
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from typing import Any, Mapping, Protocol
@@ -37,7 +39,18 @@ APPROVAL_METADATA = frozenset(
 
 
 class GitHubAppError(RuntimeError):
-    pass
+    def __init__(
+        self,
+        message: str,
+        *,
+        code: str = "github_error",
+        retryable: bool = True,
+        step: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.code = code
+        self.retryable = retryable
+        self.step = step
 
 
 def _strip_private(value: Any) -> Any:
@@ -93,6 +106,13 @@ class GitHubPR:
     commit_sha: str
     pr_number: int
     pr_url: str
+    state: str = "open"
+    draft: bool = True
+    merged: bool = False
+    file_sha256: Mapping[str, str] | None = None
+    blob_sha256: Mapping[str, str] | None = None
+    uploaded_files: tuple[str, ...] = ()
+    resumed: bool = False
 
 
 class GitHubTransport(Protocol):
@@ -191,14 +211,210 @@ class GitHubAppAdapter:
             "X-GitHub-Api-Version": "2022-11-28",
         }
 
+    def _gallery_file_payloads(self, payload: Mapping[str, Any]) -> dict[str, bytes]:
+        request_id = payload.get("request_id")
+        if not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", request_id):
+            raise GitHubAppError("An opaque gallery request ID is required.", code="invalid_payload", retryable=False)
+        events = payload.get("events")
+        if not isinstance(events, Mapping):
+            raise GitHubAppError("Public events data is required.", code="invalid_payload", retryable=False)
+        raw_files = payload.get("files") or {}
+        if not isinstance(raw_files, Mapping):
+            raise GitHubAppError("Public gallery files are invalid.", code="invalid_payload", retryable=False)
+        files: dict[str, bytes] = {}
+        for path, data in raw_files.items():
+            if not isinstance(path, str):
+                raise GitHubAppError("Public gallery file paths are invalid.", code="invalid_payload", retryable=False)
+            allowed = path == "src/data/events.json" or bool(
+                re.fullmatch(
+                    r"src/assets/images/events/[a-z0-9][a-z0-9-]{0,79}/[A-Za-z0-9][A-Za-z0-9._-]{0,200}",
+                    path,
+                )
+            )
+            if not allowed or "\\" in path or "\x00" in path:
+                raise GitHubAppError("The approved update contains a disallowed public file path.", code="invalid_payload", retryable=False)
+            if not isinstance(data, (bytes, bytearray)):
+                raise GitHubAppError("Public gallery file data is invalid.", code="invalid_payload", retryable=False)
+            files[path] = bytes(data)
+        files["src/data/events.json"] = (
+            json.dumps(events, indent=2, ensure_ascii=False) + "\n"
+        ).encode("utf-8")
+        expected_hashes = payload.get("file_sha256")
+        if isinstance(expected_hashes, Mapping) and expected_hashes:
+            for path, digest in expected_hashes.items():
+                if path in files and isinstance(digest, str):
+                    actual = hashlib.sha256(files[path]).hexdigest()
+                    if actual != digest:
+                        raise GitHubAppError(
+                            "The approved public file hash does not match its content.",
+                            code="invalid_payload",
+                            retryable=False,
+                        )
+        return files
+
+    @staticmethod
+    def _decode_contents(body: Any, *, step: str) -> tuple[str, bytes]:
+        if not isinstance(body, dict):
+            raise GitHubAppError("GitHub returned invalid file contents.", code="contents_lookup_failed", step=step)
+        if body.get("type") not in {None, "file"}:
+            raise GitHubAppError("The target path is not a regular public file.", code="publication_conflict", retryable=False, step=step)
+        blob_sha = body.get("sha")
+        encoded = body.get("content")
+        if not isinstance(blob_sha, str) or not blob_sha or not isinstance(encoded, str):
+            raise GitHubAppError("GitHub returned incomplete file metadata.", code="contents_lookup_failed", step=step)
+        try:
+            data = base64.b64decode(encoded, validate=False)
+        except Exception as exc:
+            raise GitHubAppError("GitHub returned unreadable file content.", code="contents_lookup_failed", step=step) from exc
+        return blob_sha, data
+
+    def _gallery_contents(
+        self,
+        headers: Mapping[str, str],
+        path: str,
+        ref: str,
+        *,
+        step: str,
+    ) -> tuple[int, str | None, bytes | None]:
+        encoded_path = urllib.parse.quote(path, safe="/")
+        query = urllib.parse.urlencode({"ref": ref})
+        status, body = self.transport.request(
+            "GET",
+            f"{self.api_base}/repos/{self.repository}/contents/{encoded_path}?{query}",
+            headers,
+        )
+        if status == 404:
+            return 404, None, None
+        if status != 200:
+            raise GitHubAppError(
+                "Unable to inspect the approved public file at its exact blob SHA.",
+                code="contents_lookup_failed",
+                step=step,
+            )
+        blob_sha, data = self._decode_contents(body, step=step)
+        return 200, blob_sha, data
+
+    @staticmethod
+    def _validate_existing_branch(
+        compare_body: Any,
+        *,
+        expected_message: str,
+        allowed_paths: set[str],
+    ) -> None:
+        if not isinstance(compare_body, dict):
+            raise GitHubAppError("GitHub returned invalid branch comparison data.", code="publication_conflict", retryable=False, step="branch")
+        compare_status = compare_body.get("status")
+        if compare_status == "identical":
+            return
+        if compare_status != "ahead":
+            raise GitHubAppError(
+                "The existing approved update branch has diverged from the source commit; manual recovery is required.",
+                code="publication_conflict",
+                retryable=False,
+                step="branch",
+            )
+        commits = compare_body.get("commits")
+        if not isinstance(commits, list) or not commits or len(commits) > 250:
+            raise GitHubAppError(
+                "The existing approved update branch has unexpected history; manual recovery is required.",
+                code="publication_conflict",
+                retryable=False,
+                step="branch",
+            )
+        ahead_by = compare_body.get("ahead_by")
+        if isinstance(ahead_by, int) and ahead_by != len(commits):
+            raise GitHubAppError(
+                "The existing approved update branch has unexpected history; manual recovery is required.",
+                code="publication_conflict",
+                retryable=False,
+                step="branch",
+            )
+        for item in commits:
+            if not isinstance(item, dict):
+                raise GitHubAppError("GitHub returned invalid commit data.", code="publication_conflict", retryable=False, step="branch")
+            commit = item.get("commit")
+            message = commit.get("message") if isinstance(commit, dict) else item.get("message")
+            if not isinstance(message, str) or message.splitlines()[0].strip() != expected_message:
+                raise GitHubAppError(
+                    "The existing approved update branch contains foreign commits; manual recovery is required.",
+                    code="publication_conflict",
+                    retryable=False,
+                    step="branch",
+                )
+        changed_files = compare_body.get("files")
+        if not isinstance(changed_files, list):
+            raise GitHubAppError(
+                "The existing approved update branch could not be verified.",
+                code="publication_conflict",
+                retryable=False,
+                step="branch",
+            )
+        for item in changed_files:
+            filename = item.get("filename") if isinstance(item, dict) else None
+            if not isinstance(filename, str) or filename not in allowed_paths:
+                raise GitHubAppError(
+                    "The existing approved update branch touches disallowed files; manual recovery is required.",
+                    code="publication_conflict",
+                    retryable=False,
+                    step="branch",
+                )
+
+    def _find_gallery_pr(
+        self,
+        headers: Mapping[str, str],
+        *,
+        branch: str,
+        base_ref: str,
+    ) -> dict[str, Any] | None:
+        owner = self.repository.split("/", 1)[0]
+        query = urllib.parse.urlencode({"head": f"{owner}:{branch}", "state": "all"})
+        status, body = self.transport.request(
+            "GET",
+            f"{self.api_base}/repos/{self.repository}/pulls?{query}",
+            headers,
+        )
+        if status != 200 or not isinstance(body, list):
+            raise GitHubAppError("Unable to inspect existing approved gallery pull requests.", code="pull_lookup_failed", step="pull_request")
+        matches = []
+        for item in body:
+            if not isinstance(item, dict):
+                raise GitHubAppError("GitHub returned invalid pull request data.", code="pull_lookup_failed", step="pull_request")
+            head = item.get("head")
+            head_ref = head.get("ref") if isinstance(head, dict) else None
+            if head_ref != branch:
+                continue
+            base = item.get("base")
+            base_ref_value = base.get("ref") if isinstance(base, dict) else None
+            if base_ref_value != base_ref:
+                raise GitHubAppError(
+                    "An existing pull request for this update targets the wrong base branch.",
+                    code="publication_conflict",
+                    retryable=False,
+                    step="pull_request",
+                )
+            matches.append(item)
+        if len(matches) > 1:
+            raise GitHubAppError(
+                "Multiple pull requests exist for this update branch; manual recovery is required.",
+                code="publication_conflict",
+                retryable=False,
+                step="pull_request",
+            )
+        return matches[0] if matches else None
+
     def create_gallery_pr(self, payload: Mapping[str, Any]) -> GitHubPR:
         request_id = str(payload.get("request_id") or "")
-        if not request_id:
-            raise GitHubAppError("An opaque request ID is required.")
         branch = f"approved-update/{request_id}"
-        base_ref = self.base_branch
+        base_ref = "main"
         if branch.strip().lower() in PROTECTED_BRANCHES:
-            raise GitHubAppError("The pull request head must be a dedicated non-default branch.")
+            raise GitHubAppError("The pull request head must be a dedicated non-default branch.", code="invalid_payload", retryable=False)
+        source_commit_sha = payload.get("source_commit_sha")
+        if not isinstance(source_commit_sha, str) or not source_commit_sha.strip() or len(source_commit_sha) > 200:
+            raise GitHubAppError("An exact source commit SHA is required before publication.", code="invalid_payload", retryable=False)
+        files = self._gallery_file_payloads(payload)
+        paths = set(files)
+        file_hashes = {path: hashlib.sha256(data).hexdigest() for path, data in files.items()}
+        message = f"Approved gallery update {request_id}"
         headers = self._headers()
 
         status, body = self.transport.request(
@@ -208,38 +424,170 @@ class GitHubAppAdapter:
         )
         base_sha = body.get("object", {}).get("sha") if isinstance(body, dict) else None
         if status != 200 or not isinstance(base_sha, str) or not base_sha:
-            raise GitHubAppError("Unable to resolve the base branch.")
-        if payload.get("source_commit_sha") and payload["source_commit_sha"] != base_sha:
-            raise GitHubAppError("The source commit is stale; reload and retry.")
+            raise GitHubAppError("Unable to resolve the base branch.", code="base_ref_unavailable", step="base_ref")
+        if source_commit_sha != base_sha:
+            raise GitHubAppError("The source commit is stale; reload and retry.", code="stale_source", retryable=False, step="base_ref")
 
-        status, _ = self.transport.request(
-            "POST",
-            f"{self.api_base}/repos/{self.repository}/git/refs",
+        status, body = self.transport.request(
+            "GET",
+            f"{self.api_base}/repos/{self.repository}/git/ref/heads/{branch}",
             headers,
-            {"ref": f"refs/heads/{branch}", "sha": base_sha},
         )
-        if status not in {200, 201}:
-            raise GitHubAppError("Unable to create the approved update branch.")
-
-        files = dict(payload.get("files") or {})
-        files["src/data/events.json"] = (
-            json.dumps(payload.get("events"), indent=2, ensure_ascii=False) + "\n"
-        ).encode("utf-8")
-        for path, data in sorted(files.items()):
-            encoded = base64.b64encode(data).decode("ascii")
-            status, _ = self.transport.request(
-                "PUT",
-                f"{self.api_base}/repos/{self.repository}/contents/{path}",
+        branch_existed = False
+        if status == 404:
+            create_status, _ = self.transport.request(
+                "POST",
+                f"{self.api_base}/repos/{self.repository}/git/refs",
                 headers,
-                {
-                    "message": f"Approved gallery update {request_id}",
-                    "content": encoded,
-                    "branch": branch,
-                },
+                {"ref": f"refs/heads/{branch}", "sha": base_sha},
             )
-            if status not in {200, 201}:
-                raise GitHubAppError("Unable to commit an approved public file.")
+            if create_status not in {200, 201}:
+                raise GitHubAppError("Unable to create the approved update branch.", code="branch_create_failed", step="branch")
+        elif status == 200:
+            branch_existed = True
+            head_sha = body.get("object", {}).get("sha") if isinstance(body, dict) else None
+            if not isinstance(head_sha, str) or not head_sha:
+                raise GitHubAppError("Unable to inspect the approved update branch.", code="branch_lookup_failed", step="branch")
+            if head_sha != base_sha:
+                compare_ref = urllib.parse.quote(branch, safe="")
+                compare_status, compare_body = self.transport.request(
+                    "GET",
+                    f"{self.api_base}/repos/{self.repository}/compare/{base_sha}...{compare_ref}",
+                    headers,
+                )
+                if compare_status != 200:
+                    raise GitHubAppError("Unable to verify the approved update branch history.", code="branch_lookup_failed", step="branch")
+                self._validate_existing_branch(
+                    compare_body,
+                    expected_message=message,
+                    allowed_paths=paths,
+                )
+        else:
+            raise GitHubAppError("Unable to inspect the approved update branch.", code="branch_lookup_failed", step="branch")
 
+        blob_shas: dict[str, str] = {}
+        uploaded_paths: list[str] = []
+        for path in sorted(files):
+            desired = files[path]
+            desired_hash = file_hashes[path]
+            branch_status, branch_blob_sha, branch_data = self._gallery_contents(
+                headers, path, branch, step=path
+            )
+            put_sha: str | None = None
+            if branch_status == 200:
+                assert branch_blob_sha is not None and branch_data is not None
+                blob_shas[path] = branch_blob_sha
+                if branch_data == desired:
+                    continue
+                base_status, _, base_data = self._gallery_contents(
+                    headers, path, base_sha, step=path
+                )
+                if base_status == 200 and base_data == branch_data:
+                    put_sha = branch_blob_sha
+                else:
+                    raise GitHubAppError(
+                        "An approved update file conflicts with existing branch content; manual recovery is required.",
+                        code="publication_conflict",
+                        retryable=False,
+                        step=path,
+                    )
+            else:
+                base_status, _, base_data = self._gallery_contents(
+                    headers, path, base_sha, step=path
+                )
+                if base_status == 200:
+                    raise GitHubAppError(
+                        "The approved update branch is missing a source file; manual recovery is required.",
+                        code="publication_conflict",
+                        retryable=False,
+                        step=path,
+                    )
+
+            encoded = base64.b64encode(desired).decode("ascii")
+            update_payload: dict[str, Any] = {
+                "message": message,
+                "content": encoded,
+                "branch": branch,
+            }
+            if put_sha is not None:
+                update_payload["sha"] = put_sha
+            put_status, put_body = self.transport.request(
+                "PUT",
+                f"{self.api_base}/repos/{self.repository}/contents/{urllib.parse.quote(path, safe='/')}",
+                headers,
+                update_payload,
+            )
+            if put_status in {409, 422}:
+                raise GitHubAppError(
+                    "GitHub rejected an approved public file update because its exact blob SHA was missing or stale.",
+                    code="blob_sha_conflict",
+                    retryable=False,
+                    step=path,
+                )
+            if put_status not in {200, 201}:
+                raise GitHubAppError("Unable to commit an approved public file.", code="contents_write_failed", step=path)
+            if not isinstance(put_body, dict):
+                raise GitHubAppError("GitHub returned incomplete file commit metadata.", code="contents_write_failed", step=path)
+            content_meta = put_body.get("content")
+            commit_meta = put_body.get("commit")
+            new_blob_sha = content_meta.get("sha") if isinstance(content_meta, dict) else None
+            new_commit_sha = commit_meta.get("sha") if isinstance(commit_meta, dict) else None
+            if not isinstance(new_blob_sha, str) or not new_blob_sha or not isinstance(new_commit_sha, str) or not new_commit_sha:
+                raise GitHubAppError("GitHub did not confirm the committed blob SHA.", code="contents_write_failed", step=path)
+            blob_shas[path] = new_blob_sha
+            uploaded_paths.append(path)
+
+        status, body = self.transport.request(
+            "GET",
+            f"{self.api_base}/repos/{self.repository}/git/ref/heads/{branch}",
+            headers,
+        )
+        final_commit_sha = body.get("object", {}).get("sha") if isinstance(body, dict) else None
+        if status != 200 or not isinstance(final_commit_sha, str) or not final_commit_sha:
+            raise GitHubAppError("Unable to resolve the approved update commit.", code="branch_lookup_failed", step="branch")
+
+        existing = self._find_gallery_pr(headers, branch=branch, base_ref=base_ref)
+        if existing is not None:
+            state = str(existing.get("state") or "")
+            merged_at = existing.get("merged_at")
+            is_merged = bool(existing.get("merged")) or bool(merged_at) or state == "merged"
+            if state == "closed" and not is_merged:
+                raise GitHubAppError(
+                    "An existing approved gallery pull request was closed without merging; manual recovery is required.",
+                    code="publication_conflict",
+                    retryable=False,
+                    step="pull_request",
+                )
+            if state not in {"open", "closed", "merged"}:
+                raise GitHubAppError("GitHub returned an invalid pull request state.", code="pull_lookup_failed", step="pull_request")
+            if state == "open" and existing.get("draft") is not True:
+                raise GitHubAppError(
+                    "The existing approved gallery pull request is not a draft.",
+                    code="publication_conflict",
+                    retryable=False,
+                    step="pull_request",
+                )
+            pr_number = existing.get("number")
+            pr_url = existing.get("html_url")
+            if not isinstance(pr_number, int) or not isinstance(pr_url, str):
+                raise GitHubAppError("GitHub returned incomplete pull request metadata.", code="pull_lookup_failed", step="pull_request")
+            return GitHubPR(
+                branch=branch,
+                commit_sha=final_commit_sha,
+                pr_number=pr_number,
+                pr_url=pr_url,
+                state="merged" if is_merged else state,
+                draft=existing.get("draft") is True,
+                merged=is_merged,
+                file_sha256=file_hashes,
+                blob_sha256=blob_shas,
+                uploaded_files=tuple(sorted(uploaded_paths)),
+                resumed=True,
+            )
+
+        file_lines = "\n".join(
+            f"- `{path}`: `{file_hashes[path]}`" for path in sorted(file_hashes)
+        )
         status, body = self.transport.request(
             "POST",
             f"{self.api_base}/repos/{self.repository}/pulls",
@@ -251,16 +599,36 @@ class GitHubAppAdapter:
                 "draft": True,
                 "body": (
                     f"Approved gallery update request `{request_id}`.\n\n"
-                    f"Manifest SHA-256: `{payload.get('manifest_sha256', '')}`.\n"
-                    "Review handoff only; never auto-merged."
+                    f"Source commit: `{source_commit_sha}`\n\n"
+                    f"Manifest SHA-256: `{payload.get('manifest_sha256', '')}`\n\n"
+                    f"Public files:\n{file_lines}\n\n"
+                    "Draft review handoff only; never auto-merged. "
+                    "Public activation requires separate deployment verification."
                 ),
             },
         )
         pr_number = body.get("number") if isinstance(body, dict) else None
         pr_url = body.get("html_url") if isinstance(body, dict) else None
-        if status not in {200, 201} or not isinstance(pr_number, int) or not isinstance(pr_url, str):
-            raise GitHubAppError("Unable to open the approved gallery pull request.")
-        return GitHubPR(branch=branch, commit_sha="", pr_number=pr_number, pr_url=pr_url)
+        if (
+            status not in {200, 201}
+            or not isinstance(pr_number, int)
+            or not isinstance(pr_url, str)
+            or body.get("draft") is not True
+        ):
+            raise GitHubAppError("Unable to open the approved gallery pull request.", code="pull_create_failed", step="pull_request")
+        return GitHubPR(
+            branch=branch,
+            commit_sha=final_commit_sha,
+            pr_number=pr_number,
+            pr_url=pr_url,
+            state="open",
+            draft=True,
+            merged=False,
+            file_sha256=file_hashes,
+            blob_sha256=blob_shas,
+            uploaded_files=tuple(sorted(uploaded_paths)),
+            resumed=branch_existed,
+        )
 
     def create_draft_pr(self, draft: Mapping[str, Any]) -> GitHubPR:
         draft_id = str(draft["id"])

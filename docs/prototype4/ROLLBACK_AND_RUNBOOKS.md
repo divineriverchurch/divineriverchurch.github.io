@@ -86,6 +86,17 @@ Send to `POST /admin/gallery/rollback` with valid `X-CSRF-Token`. Optionally inc
    - pending backups remain intact.
 5. If the backup/version verification fails, stop. Corrupted or unreadable backups fail closed and leave active media unchanged (`AT23`). Restore private backup storage from the approved private backup copy before retrying.
 
+### Gallery publication failure recovery
+
+1. Read durable publication state without exposing private fields:
+   `GET /admin/gallery/publications/{request_id}`.
+2. Confirm `publication_status`, `retryable`, `error_code`, `failed_step`, `commit_sha`, `pr_number`, and `public_site_updated`. The active manifest stays on the previous version until verified activation.
+3. For `failed` with `retryable: true` (for example a transient GitHub `502`, interrupted PUT sequence, or resumed branch), retry the same `POST /admin/gallery/replacements/{id}/publish`. The adapter resumes `approved-update/<request_id>`, skips files already matching approved bytes, verifies branch commits/files, and reuses the existing draft PR rather than creating a duplicate.
+4. For `stale` (`409 revision_conflict`), do not merge or bypass the PR. Cause: `main` advanced past the approved source commit. Create a fresh replacement request against the new active manifest/source revision after review; cleanup remains blocked while stale.
+5. For non-retryable `blob_sha_conflict` or `publication_conflict`, stop and inspect the branch. Cause: changed remote blob, foreign commit/file, or conflicting existing content. Recover deliberately (close/delete the isolated branch through owner-approved review if needed), then create a fresh approved replacement. Retrying the same record is rejected without GitHub writes.
+6. After the reviewed PR merges and CI/deployment succeeds, call `POST /admin/gallery/replacements/{request_id}/verify-publication` (alias `POST /admin/gallery/publications/{request_id}/verify`) as administrator/developer with `pr_merged: true`, `deployment_verified: true`, `ci_status: "passed"` (or `"success"`), and the exact recorded `commit_sha`. Missing/wrong commit, failed CI, or incomplete deployment returns `409`. `{"pr_merged": true}` only records `pr_merged` without activation. Successful activation returns `activated: true`, the new version, and `rollback_version`; repeat calls return `already_verified: true`.
+7. Cleanup preview/request/approve return `409 cleanup_blocked` for `pr_pending`, `pr_created`, `pr_merged`, `failed`, and `stale`. Only after `deployment_verified` does that publication gate clear (normal 90-day retention and rollback-reference checks still apply).
+
 ### Gallery rollback rehearsal (AT29)
 
 The same AT29 test publishes an approved replacement (`v1 -> v2`), attempts an invalid replacement that must fail validation without changing active bytes, then rolls back with `expected_manifest_sha256` to `v1`. It verifies manifest hash, version state, active bytes, rollback pointer (`v2`), last audit action, and audit verification.
@@ -147,7 +158,7 @@ The same AT29 test publishes an approved replacement (`v1 -> v2`), attempts an i
 
 ## 7. Post-incident verification checklist
 
-- [ ] `python3 -m pytest -q` passes all 100 tests.
+- [ ] `python3 -m pytest -q` passes all 158 tests.
 - [ ] `SITE_BASE_URL=<approved production URL> python3 build.py` passes.
 - [ ] `dist/` contains all eight page routes, `404.html`, `robots.txt`, `sitemap.xml`, CSS, JS, and assets.
 - [ ] `dist/sitemap.xml` and `dist/robots.txt` use approved base URL; canonical links correct on all eight pages.
@@ -161,7 +172,7 @@ The same AT29 test publishes an approved replacement (`v1 -> v2`), attempts an i
 
 Known rollback SHAs: `020605d`, `ddaf21e`, `24808e6`, `a1cfa6c`. Use `git revert <sha>` on `main`; never rewrite history or force-push.
 
-Gallery rollback: retain the verified private backup and known-good manifest until the public build is confirmed healthy. If validation, PR submission, CI, or build verification fails, restore the previous manifest and public files from that backup and record the failure in the audit log.
+Gallery rollback: retain the verified private backup and known-good manifest until the public build is confirmed healthy. If validation, PR submission, CI, or build verification fails, leave active media on the known-good version, keep cleanup blocked, and restore public files from that backup if needed. Never merge a gallery PR manually to force activation and never claim deployment from local staging alone; record the failure and recovery in the audit log.
 
 Scheduler behavior: `event-lifecycle-refresh.yml` queues overlapping runs (`cancel-in-progress: false`). A late cron run computes against the live `Africa/Kampala` clock and catches up idempotently; repeated runs create no commits and no duplicate events. Deployment steps run only on `refs/heads/main`.
 

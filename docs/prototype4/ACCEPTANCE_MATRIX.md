@@ -18,7 +18,7 @@ Full suite command:
 python3 -m pytest -q -rs
 ```
 
-Latest result: `108 passed, 0 skipped` (verified 2026-12-28).
+Latest result: `158 passed, 0 skipped` (verified 2026-12-29 on Correction 3 branch).
 
 Supporting verification:
 
@@ -145,7 +145,7 @@ Still open: Tasks 1-5 and 7 of the correction plan; owner-only Cloudflare/produc
 Commits on `main`: `ddaf21e` (Task 6), `337be81` (Task 1), `24808e6` (Task 2), `a22b595` (Task 4), `a1cfa6c` (Task 5), `2e6415a` (Task 3), `de2acbc` (Task 7), plus the isolated gallery rehearsal commit.
 
 - AT01-AT30 and REG01-REG05: Pass, no skips.
-- Latest full suite: `151 passed` (Correction 5 branch, 2026-12-28).
+- Latest full suite: `158 passed` (Correction 3 branch, 2026-12-29).
 - Task 3: approved gallery replacement builds an allow-listed public PR payload; local publish records PR status and never claims public deployment from the local switch alone. `tests/test_task3_public_gallery.py` now applies the payload to an isolated temp site copy, builds it, verifies approved image SHA-256 values and unchanged poster bytes, then rehearses failed-build rollback from the verified version.
 - Task 7: scheduled refresh uses the live `Africa/Kampala` clock, queues overlapping runs, deploys only from `refs/heads/main`, and writes a step summary.
 - Owner-only checks remain: `DEC-02` approved 2027 planner, `DEC-03` Cloudflare/Access/GitHub App/private storage/CSRF/deploy hook, `DEC-04` His Touch confirmation, `DEC-05` `00:00` vs `04:00` sign-off, `DEC-06` confirmation, manual screenshots, first live scheduled run, and `prototype-4` tag creation.
@@ -185,3 +185,18 @@ Branch `prototype-4-final-corrections` scopes draft idempotency records to the a
 - Legacy global-`idempotency_key` databases are backed up with the SQLite online backup API to `<db>.pre-scoped-idempotency.<timestamp>.bak` (verified, never overwritten), then atomically rebuilt with backfilled actor/operation/request ID/payload hash, preserved rows/audit chain, and no duplicate backup or rebuild on reopen.
 - `tests/test_admin_mvp.py::test_Final5_*` covers actor isolation, forged identity, retry authorization, operation scope, legacy migration/backup/reopen, concurrency/restart, and audit integrity; `tests/test_task5_private_boundary.py` checks scoped idempotency metadata never enters public PR payloads.
 - Full suite: `151 passed, 0 skipped` (verified 2026-12-28).
+
+
+## Correction 3 - Gallery publication through GitHub, failure recovery, and safe retries
+
+Branch `prototype-4-final-corrections` hardens the gallery GitHub App handoff and separates public PR creation from verified local activation.
+
+- `GitHubAppAdapter.create_gallery_pr` uses fixed reviewed draft-PR `base="main"` and opaque `head="approved-update/<request_id>"` independent of `ADMIN_BASE_BRANCH`. It rejects base-commit drift with non-retryable `stale_source` before creating a branch or write.
+- Every payload path is allow-listed (`src/data/events.json` and event-scoped image paths) and size/byte validated. Checked sequential Contents API `PUT`s send the exact current blob `sha` for existing branch files; absent files omit `sha`. Existing branch trees are accepted only when Compare shows no conflicting commits, every commit message matches the approved request, and every changed file is allow-listed.
+- PUT `409`/`422` and foreign-content or foreign-commit conflicts fail non-retryably (`blob_sha_conflict`/`publication_conflict`) with no PR. Open draft PR lookup is idempotent; merged/closed/multiple PRs fail closed.
+- `GalleryPRStore` persists durable `publication_status` (`staged`, `approved`, `pr_pending`, `pr_created`, `pr_merged`, `deployment_verified`, `failed`, `stale`) plus request/branch/commit/PR/file hashes, sanitized error metadata, `retryable`, and `failed_step` while preserving legacy `status` rows.
+- GitHub-configured publish creates/resumes the PR, then stages a pending local version (`v2`) without changing the active manifest (`v1`) or claiming `public_site_updated`. Retrying a retryable failure resumes the same branch, skips already-desired files, and creates one PR. The no-GitHub legacy path remains immediate local publish for existing fixtures.
+- New `GET /admin/gallery/publications/{request_id}` (`read_gallery`) and `POST /admin/gallery/replacements/{request_id}/verify-publication` (alias `/admin/gallery/publications/{request_id}/verify`, `rollback_gallery`) expose durable state and require exact recorded commit, passing CI, merged PR, and deployment verification before atomic activation with rollback to `v1`. Intermediate `pr_merged` and already-verified idempotent responses are safe.
+- Cleanup preview/request/approve return `409 cleanup_blocked` while a publication is `pr_pending`, `pr_created`, `pr_merged`, `failed`, or `stale`.
+- `tests/test_task3_public_gallery.py` uses a strict in-memory fake GitHub transport and isolated `tmp_path` storage (no live GitHub, production data, or media changes) covering allow-listing, stale source, blob conflicts, partial PUT resume, PR retry/idempotency, deferred activation, verification, cleanup gating, RBAC, and absence of staff emails in PR payloads.
+- Full suite: `158 passed, 0 skipped` (verified 2026-12-29).

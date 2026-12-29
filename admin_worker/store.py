@@ -583,13 +583,42 @@ class CleanupStore(SQLiteStore):
 
 
 class GalleryPRStore(SQLiteStore):
-    def save(self, request_id: str, payload: Mapping[str, Any]) -> dict[str, Any]:
+    @staticmethod
+    def _normalize(payload: Mapping[str, Any]) -> dict[str, Any]:
         item = copy.deepcopy(dict(payload))
+        publication_status = item.get("publication_status") or item.get("status") or "staged"
+        item["publication_status"] = str(publication_status)
+        if "status" not in item:
+            item["status"] = item["publication_status"]
+        return item
+
+    def save(self, request_id: str, payload: Mapping[str, Any]) -> dict[str, Any]:
+        item = self._normalize(payload)
+        item["request_id"] = request_id
         with self._lock:
             self._connection.execute(
                 "INSERT INTO gallery_prs (request_id, payload) VALUES (?, ?) "
                 "ON CONFLICT(request_id) DO UPDATE SET payload = excluded.payload",
                 (request_id, json.dumps(item)),
+            )
+            self._connection.commit()
+        return copy.deepcopy(item)
+
+    def update(self, request_id: str, changes: Mapping[str, Any]) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._connection.execute(
+                "SELECT payload FROM gallery_prs WHERE request_id = ?",
+                (request_id,),
+            ).fetchone()
+            if row is None:
+                return None
+            current = self._normalize(json.loads(row["payload"]))
+            current.update(copy.deepcopy(dict(changes)))
+            current["request_id"] = request_id
+            item = self._normalize(current)
+            self._connection.execute(
+                "UPDATE gallery_prs SET payload = ? WHERE request_id = ?",
+                (json.dumps(item), request_id),
             )
             self._connection.commit()
         return copy.deepcopy(item)
@@ -600,4 +629,18 @@ class GalleryPRStore(SQLiteStore):
                 "SELECT payload FROM gallery_prs WHERE request_id = ?",
                 (request_id,),
             ).fetchone()
-        return json.loads(row["payload"]) if row else None
+        return self._normalize(json.loads(row["payload"])) if row else None
+
+    def list_all(self) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._connection.execute(
+                "SELECT payload FROM gallery_prs ORDER BY request_id"
+            ).fetchall()
+        return [self._normalize(json.loads(row["payload"])) for row in rows]
+
+    def list_for_event(self, event_id: str) -> list[dict[str, Any]]:
+        return [
+            item
+            for item in self.list_all()
+            if str(item.get("event_id") or "") == str(event_id)
+        ]
