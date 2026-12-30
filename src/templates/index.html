@@ -213,6 +213,74 @@
 {% endif %}
 
 
+<section
+    class="section home-section thanksgiving-home-section"
+    aria-labelledby="life-at-divine-river-title"
+>
+
+    <div class="container">
+
+        <div class="home-section__header">
+
+            <p class="home-section__eyebrow">
+                Church Life
+            </p>
+
+            <h2 id="life-at-divine-river-title">
+                Life at Divine River Church
+            </h2>
+
+            <p class="thanksgiving-home-section__intro">
+                Moments of worship and fellowship from the life of our
+                church family.
+            </p>
+
+        </div>
+
+        <div class="thanksgiving-home-grid">
+
+            {% set photo = thanksgiving_photo("1V2A3952") %}
+            {% set thanksgiving_card_class = "thanksgiving-photo-card--featured" %}
+            {% set thanksgiving_image_class = "" %}
+            {% include "thanksgiving-photo.html" %}
+
+            {% for photo_id in ["1V2A3912", "1V2A3416", "1V2A3539", "1V2A3654"] %}
+            {% set photo = thanksgiving_photo(photo_id) %}
+            {% set thanksgiving_card_class = "thanksgiving-photo-card--supporting" %}
+            {% set thanksgiving_image_class = "" %}
+            {% include "thanksgiving-photo.html" %}
+            {% endfor %}
+
+        </div>
+
+        <div class="thanksgiving-home-section__more">
+
+            <h3>
+                More Church Life Photos
+            </h3>
+
+            <p>
+                Select any photo to view it larger.
+            </p>
+
+        </div>
+
+        <div class="thanksgiving-more-grid">
+
+            {% for photo_id in ["1V2A3459", "1V2A3616", "1V2A3554", "1V2A3783", "1V2A3991", "1V2A4088"] %}
+            {% set photo = thanksgiving_photo(photo_id) %}
+            {% set thanksgiving_card_class = "thanksgiving-photo-card--compact" %}
+            {% set thanksgiving_image_class = "" %}
+            {% include "thanksgiving-photo.html" %}
+            {% endfor %}
+
+        </div>
+
+    </div>
+
+</section>
+
+
 <!-- =======================================================
      Worship With Us
      ======================================================= -->

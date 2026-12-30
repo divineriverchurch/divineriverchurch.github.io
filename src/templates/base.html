@@ -134,6 +134,10 @@
         defer
     ></script>
 
+    {% if current_page in ["home", "about", "ministries", "sermons"] %}
+    {% include "thanksgiving-lightbox.html" %}
+    {% endif %}
+
     {% block scripts %}{% endblock %}
 
 </body>

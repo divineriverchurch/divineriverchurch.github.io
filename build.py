@@ -103,6 +103,47 @@ PAGES = [
     },
 ]
 
+THANKSGIVING_PHOTO_FILENAMES = (
+    "1V2A3952.jpg",
+    "1V2A3459.jpg",
+    "1V2A3912.jpg",
+    "1V2A3416.jpg",
+    "1V2A3539.jpg",
+    "1V2A3654.jpg",
+    "1V2A3616.jpg",
+    "1V2A3554.jpg",
+    "1V2A3783.jpg",
+    "1V2A3991.jpg",
+    "1V2A4088.jpg",
+)
+
+THANKSGIVING_REQUIRED_PLACEMENTS = {
+    "1V2A3952.jpg": frozenset(("home",)),
+    "1V2A3459.jpg": frozenset(("home", "about")),
+    "1V2A3912.jpg": frozenset(("home",)),
+    "1V2A3416.jpg": frozenset(("home",)),
+    "1V2A3539.jpg": frozenset(("home",)),
+    "1V2A3654.jpg": frozenset(("home",)),
+    "1V2A3616.jpg": frozenset(("home", "ministries")),
+    "1V2A3554.jpg": frozenset(("home", "ministries")),
+    "1V2A3783.jpg": frozenset(("home", "sermons")),
+    "1V2A3991.jpg": frozenset(("home",)),
+    "1V2A4088.jpg": frozenset(("home",)),
+}
+
+THANKSGIVING_ALLOWED_PLACEMENTS = frozenset(
+    ("home", "about", "ministries", "sermons")
+)
+
+THANKSGIVING_GALLERY_PAGES = (
+    "home",
+    "about",
+    "ministries",
+    "sermons",
+)
+
+THANKSGIVING_ASSET_DIRECTORY = "images/thanksgiving"
+
 
 # ============================================================
 # VALIDATION
@@ -263,6 +304,7 @@ def load_all_data() -> dict[str, dict[str, Any]]:
         "events": load_json("events.json"),
         "event_videos": load_json("event_videos.json"),
         "testimonials": load_json("testimonials.json"),
+        "thanksgiving_gallery": load_json("thanksgiving_gallery.json"),
     }
 
 
@@ -2257,6 +2299,373 @@ def validate_testimonials(
         )
 
 
+def _validated_thanksgiving_asset_path(
+    photo_id: str,
+    field: str,
+    value: Any,
+    expected_suffix: str,
+) -> str:
+    if not isinstance(value, str) or not value.strip():
+        fail(
+            f"Thanksgiving photo '{photo_id}' requires a "
+            f"non-empty '{field}' path."
+        )
+
+    if "\\" in value or value.startswith("/"):
+        fail(
+            f"Thanksgiving photo '{photo_id}' has an unsafe "
+            f"'{field}' path: {value}"
+        )
+
+    parts = value.split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        fail(
+            f"Thanksgiving photo '{photo_id}' has an unsafe "
+            f"'{field}' path: {value}"
+        )
+
+    expected = (
+        f"{THANKSGIVING_ASSET_DIRECTORY}/"
+        f"{photo_id}{expected_suffix}"
+    )
+    if value != expected:
+        fail(
+            f"Thanksgiving photo '{photo_id}' '{field}' path "
+            f"must be '{expected}', got '{value}'."
+        )
+
+    relative = _normalise_asset_relative_path(value)
+    if relative != expected:
+        fail(
+            f"Thanksgiving photo '{photo_id}' '{field}' path "
+            f"resolved unexpectedly to '{relative}'."
+        )
+
+    return relative
+
+
+def _inspect_thanksgiving_webp(
+    relative_path: str,
+    label: str,
+) -> tuple[int, int]:
+    data = (ASSETS_DIR / relative_path).read_bytes()
+
+    if (
+        len(data) < 12
+        or data[:4] != b"RIFF"
+        or data[8:12] != b"WEBP"
+    ):
+        fail(f"{label} is not a valid WebP file.")
+
+    riff_size = int.from_bytes(data[4:8], "little")
+    if riff_size + 8 != len(data):
+        fail(f"{label} has an invalid RIFF size.")
+
+    offset = 12
+    image_width: int | None = None
+    image_height: int | None = None
+    canvas_width: int | None = None
+    canvas_height: int | None = None
+    has_image_chunk = False
+
+    while offset < len(data):
+        if offset + 8 > len(data):
+            fail(f"{label} has a truncated WebP chunk header.")
+
+        fourcc = data[offset:offset + 4]
+        size = int.from_bytes(
+            data[offset + 4:offset + 8],
+            "little",
+        )
+        start = offset + 8
+        end = start + size
+
+        if end > len(data):
+            fail(f"{label} has a truncated WebP chunk.")
+
+        chunk = data[start:end]
+
+        if fourcc in (b"EXIF", b"XMP "):
+            fail(
+                f"{label} contains embedded "
+                f"{'EXIF' if fourcc == b'EXIF' else 'XMP'} metadata."
+            )
+
+        if fourcc in (b"ANIM", b"ANMF"):
+            fail(f"{label} must be a static WebP image.")
+
+        if fourcc == b"VP8X":
+            if len(chunk) < 10:
+                fail(f"{label} has an invalid VP8X header.")
+
+            flags = chunk[0]
+            if flags & 0x08 or flags & 0x04:
+                fail(f"{label} declares embedded EXIF/XMP metadata.")
+            if flags & 0x02:
+                fail(f"{label} must not be animated.")
+
+            canvas_width = 1 + int.from_bytes(chunk[4:7], "little")
+            canvas_height = 1 + int.from_bytes(chunk[7:10], "little")
+
+        elif fourcc == b"VP8 ":
+            if (
+                len(chunk) < 10
+                or chunk[3:6] != b"\x9d\x01\x2a"
+            ):
+                fail(f"{label} has an invalid VP8 frame header.")
+
+            image_width = int.from_bytes(chunk[6:8], "little") & 0x3FFF
+            image_height = int.from_bytes(chunk[8:10], "little") & 0x3FFF
+            if image_width <= 0 or image_height <= 0:
+                fail(f"{label} has invalid VP8 dimensions.")
+            has_image_chunk = True
+
+        elif fourcc == b"VP8L":
+            if len(chunk) < 5 or chunk[0] != 0x2F:
+                fail(f"{label} has an invalid VP8L header.")
+
+            bits = int.from_bytes(chunk[1:5], "little")
+            image_width = (bits & 0x3FFF) + 1
+            image_height = ((bits >> 14) & 0x3FFF) + 1
+            has_image_chunk = True
+
+        offset = end + (size & 1)
+        if offset > len(data):
+            fail(f"{label} has truncated WebP padding.")
+
+    if offset != len(data):
+        fail(f"{label} has trailing data after WebP chunks.")
+
+    if (
+        not has_image_chunk
+        or image_width is None
+        or image_height is None
+    ):
+        fail(f"{label} does not contain a WebP image bitstream.")
+
+    if (
+        canvas_width is not None
+        and canvas_height is not None
+        and (canvas_width, canvas_height) != (image_width, image_height)
+    ):
+        fail(f"{label} has mismatched WebP canvas dimensions.")
+
+    return image_width, image_height
+
+
+def validate_thanksgiving_gallery(
+    gallery: dict[str, Any],
+) -> None:
+    if not isinstance(gallery, dict):
+        fail("thanksgiving_gallery.json must contain an object.")
+
+    photos = gallery.get("photos")
+    if not isinstance(photos, list):
+        fail("thanksgiving_gallery.json.photos must be a list.")
+
+    expected_count = len(THANKSGIVING_PHOTO_FILENAMES)
+    if len(photos) != expected_count:
+        fail(
+            "Thanksgiving gallery must contain exactly "
+            f"{expected_count} photos; got {len(photos)}."
+        )
+
+    seen_ids: set[str] = set()
+    seen_filenames: set[str] = set()
+    referenced_paths: set[str] = set()
+
+    for index, photo in enumerate(photos, start=1):
+        label = f"Thanksgiving photo {index}"
+
+        if not isinstance(photo, dict):
+            fail(f"{label} must be an object.")
+
+        photo_id = require_string(photo, "id", label)
+        original_filename = require_string(
+            photo,
+            "original_filename",
+            label,
+        )
+
+        if original_filename not in THANKSGIVING_PHOTO_FILENAMES:
+            fail(
+                f"{label} has an unapproved original_filename: "
+                f"{original_filename}"
+            )
+
+        if original_filename in seen_filenames:
+            fail(
+                f"Duplicate Thanksgiving photo: "
+                f"{original_filename}"
+            )
+
+        expected_filename = THANKSGIVING_PHOTO_FILENAMES[index - 1]
+        if original_filename != expected_filename:
+            fail(
+                f"{label} must be '{expected_filename}' to preserve "
+                f"the approved gallery order; got '{original_filename}'."
+            )
+
+        expected_id = Path(original_filename).stem
+        if photo_id != expected_id:
+            fail(
+                f"{label} id must be '{expected_id}', got '{photo_id}'."
+            )
+
+        if photo_id in seen_ids:
+            fail(f"Duplicate Thanksgiving photo id: {photo_id}")
+
+        order = photo.get("order")
+        if (
+            isinstance(order, bool)
+            or not isinstance(order, int)
+            or order != index
+        ):
+            fail(
+                f"Thanksgiving photo '{photo_id}' order must be "
+                f"{index}; got {order!r}."
+            )
+
+        require_string(photo, "alt", f"Thanksgiving photo '{photo_id}'")
+
+        if "caption" in photo and photo["caption"] is not None:
+            require_string(
+                photo,
+                "caption",
+                f"Thanksgiving photo '{photo_id}'",
+            )
+
+        placements = photo.get("placements")
+        if (
+            not isinstance(placements, list)
+            or not placements
+            or any(
+                not isinstance(item, str)
+                or not item.strip()
+                for item in placements
+            )
+        ):
+            fail(
+                f"Thanksgiving photo '{photo_id}' must have a "
+                "non-empty placements list of strings."
+            )
+        if len(set(placements)) != len(placements):
+            fail(
+                f"Thanksgiving photo '{photo_id}' has duplicate "
+                "placements."
+            )
+        placement_set = set(placements)
+        if not placement_set <= THANKSGIVING_ALLOWED_PLACEMENTS:
+            fail(
+                f"Thanksgiving photo '{photo_id}' has an invalid "
+                "placement."
+            )
+        required_placements = THANKSGIVING_REQUIRED_PLACEMENTS[
+            original_filename
+        ]
+        if not required_placements <= placement_set:
+            fail(
+                f"Thanksgiving photo '{photo_id}' is missing required "
+                "placements."
+            )
+
+        width = photo.get("width")
+        height = photo.get("height")
+        thumb_width = photo.get("thumb_width")
+        thumb_height = photo.get("thumb_height")
+        for field, value in (
+            ("width", width),
+            ("height", height),
+            ("thumb_width", thumb_width),
+            ("thumb_height", thumb_height),
+        ):
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, int)
+                or value <= 0
+            ):
+                fail(
+                    f"Thanksgiving photo '{photo_id}' '{field}' must be "
+                    "a positive integer."
+                )
+
+        thumb_relative = _validated_thanksgiving_asset_path(
+            photo_id,
+            "thumb",
+            photo.get("thumb"),
+            "-thumb.webp",
+        )
+        large_relative = _validated_thanksgiving_asset_path(
+            photo_id,
+            "large",
+            photo.get("large"),
+            ".webp",
+        )
+
+        for field, relative in (
+            ("thumb", thumb_relative),
+            ("large", large_relative),
+        ):
+            if relative in referenced_paths:
+                fail(
+                    f"Thanksgiving gallery references duplicate asset: "
+                    f"{relative}"
+                )
+            referenced_paths.add(relative)
+
+        actual_thumb_size = _inspect_thanksgiving_webp(
+            thumb_relative,
+            f"Thanksgiving photo '{photo_id}' thumbnail",
+        )
+        if actual_thumb_size != (thumb_width, thumb_height):
+            fail(
+                f"Thanksgiving photo '{photo_id}' thumbnail dimensions "
+                f"{actual_thumb_size[0]}x{actual_thumb_size[1]} do not "
+                f"match manifest {thumb_width}x{thumb_height}."
+            )
+
+        actual_large_size = _inspect_thanksgiving_webp(
+            large_relative,
+            f"Thanksgiving photo '{photo_id}' large image",
+        )
+        if actual_large_size != (width, height):
+            fail(
+                f"Thanksgiving photo '{photo_id}' large dimensions "
+                f"{actual_large_size[0]}x{actual_large_size[1]} do not "
+                f"match manifest {width}x{height}."
+            )
+
+        seen_ids.add(photo_id)
+        seen_filenames.add(original_filename)
+
+    if seen_filenames != set(THANKSGIVING_PHOTO_FILENAMES):
+        fail("Thanksgiving gallery does not contain the approved photos.")
+
+    asset_directory = ASSETS_DIR / THANKSGIVING_ASSET_DIRECTORY
+    if not asset_directory.is_dir():
+        fail(
+            "Thanksgiving asset directory is missing: "
+            f"{THANKSGIVING_ASSET_DIRECTORY}"
+        )
+
+    existing_paths: set[str] = set()
+    for entry in asset_directory.iterdir():
+        if not entry.is_file():
+            fail(
+                "Thanksgiving asset directory contains a non-file "
+                f"entry: {entry.name}"
+            )
+        existing_paths.add(entry.relative_to(ASSETS_DIR).as_posix())
+
+    if existing_paths != referenced_paths:
+        missing = sorted(referenced_paths - existing_paths)
+        extra = sorted(existing_paths - referenced_paths)
+        fail(
+            "Thanksgiving asset directory does not match the manifest; "
+            f"missing={missing}, extra={extra}"
+        )
+
+
 # ============================================================
 # VALIDATE ALL SOURCE DATA
 # ============================================================
@@ -2315,6 +2724,15 @@ def validate_all_data(
 
     validate_testimonials(
         data["testimonials"]
+    )
+
+    if "thanksgiving_gallery" not in data:
+        fail(
+            "Source data is missing 'thanksgiving_gallery'."
+        )
+
+    validate_thanksgiving_gallery(
+        data["thanksgiving_gallery"]
     )
 
 
@@ -3059,6 +3477,50 @@ def prepare_context(
         event_collections["ongoing"],
     )
 
+    gallery_data = data.get(
+        "thanksgiving_gallery",
+        {},
+    )
+    thanksgiving_gallery = sorted(
+        [
+            item
+            for item in gallery_data.get(
+                "photos",
+                [],
+            )
+            if isinstance(item, dict)
+        ],
+        key=lambda item: item.get(
+            "order",
+            0,
+        ),
+    )
+    thanksgiving_by_id = {
+        photo["id"]: photo
+        for photo in thanksgiving_gallery
+        if isinstance(photo.get("id"), str)
+    }
+
+    def thanksgiving_photo(
+        photo_id: str,
+    ) -> dict[str, Any]:
+        photo = thanksgiving_by_id.get(photo_id)
+        if photo is None:
+            fail(f"Unknown Thanksgiving photo id: {photo_id}")
+        return photo
+
+    thanksgiving_lightbox = [
+        {
+            "id": photo["id"],
+            "src": asset_url(photo["large"]),
+            "alt": photo["alt"],
+            "caption": photo.get("caption") or "",
+            "width": photo["width"],
+            "height": photo["height"],
+        }
+        for photo in thanksgiving_gallery
+    ]
+
     return {
         # Global site information
         "site": site_data.get(
@@ -3111,6 +3573,10 @@ def prepare_context(
         "event_policy": event_policy,
         "build_now": build_now.isoformat(),
         "testimonials": testimonials,
+        "thanksgiving_gallery": thanksgiving_gallery,
+        "thanksgiving_by_id": thanksgiving_by_id,
+        "thanksgiving_photo": thanksgiving_photo,
+        "thanksgiving_lightbox": thanksgiving_lightbox,
 
         # Navigation
         "navigation": navigation,
@@ -3514,6 +3980,58 @@ def validate_output() -> None:
         fail(
             "Build completed but expected output "
             f"is missing:\n{missing_text}"
+        )
+
+    for output_path in DIST_DIR.rglob("*"):
+        if not output_path.is_file():
+            continue
+        if (
+            output_path.suffix.lower() == ".zip"
+            or "divine_pics_full" in output_path.parts
+            or "divine_pics_summary" in output_path.parts
+        ):
+            fail(
+                "Build output contains a raw source artifact: "
+                f"{output_path.relative_to(PROJECT_ROOT)}"
+            )
+
+    thanksgiving_output_dir = (
+        DIST_DIR
+        / "assets"
+        / THANKSGIVING_ASSET_DIRECTORY
+    )
+    if not thanksgiving_output_dir.is_dir():
+        fail(
+            "Build output is missing the Thanksgiving asset directory."
+        )
+
+    expected_thanksgiving_names = {
+        name
+        for filename in THANKSGIVING_PHOTO_FILENAMES
+        for name in (
+            f"{Path(filename).stem}.webp",
+            f"{Path(filename).stem}-thumb.webp",
+        )
+    }
+    actual_thanksgiving_names: set[str] = set()
+    for output_path in thanksgiving_output_dir.iterdir():
+        if not output_path.is_file():
+            fail(
+                "Thanksgiving output directory contains a "
+                f"non-file entry: {output_path.name}"
+            )
+        actual_thanksgiving_names.add(output_path.name)
+
+    if actual_thanksgiving_names != expected_thanksgiving_names:
+        missing_gallery = sorted(
+            expected_thanksgiving_names - actual_thanksgiving_names
+        )
+        extra_gallery = sorted(
+            actual_thanksgiving_names - expected_thanksgiving_names
+        )
+        fail(
+            "Thanksgiving output assets do not match the approved "
+            f"manifest; missing={missing_gallery}, extra={extra_gallery}"
         )
 
 

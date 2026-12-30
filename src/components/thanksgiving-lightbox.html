@@ -1,0 +1,90 @@
+<script
+    type="application/json"
+    id="thanksgiving-gallery-data"
+>{{ thanksgiving_lightbox | tojson }}</script>
+
+<dialog
+    class="thanksgiving-lightbox"
+    id="thanksgiving-lightbox"
+    data-thanksgiving-lightbox
+    aria-labelledby="thanksgiving-lightbox-title"
+    aria-modal="true"
+>
+
+    <div class="thanksgiving-lightbox__panel">
+
+        <div class="thanksgiving-lightbox__header">
+
+            <div class="thanksgiving-lightbox__heading-group">
+
+                <p class="thanksgiving-lightbox__eyebrow">
+                    Thanksgiving Gallery
+                </p>
+
+                <h2
+                    class="thanksgiving-lightbox__title"
+                    id="thanksgiving-lightbox-title"
+                >
+                    Thanksgiving Photography Gallery
+                </h2>
+
+            </div>
+
+            <button
+                class="thanksgiving-lightbox__close"
+                type="button"
+                data-thanksgiving-lightbox-close
+            >
+                Close
+            </button>
+
+        </div>
+
+        <figure class="thanksgiving-lightbox__figure">
+
+            <img
+                class="thanksgiving-lightbox__image"
+                data-thanksgiving-lightbox-image
+                alt=""
+                decoding="async"
+            >
+
+            <figcaption
+                class="thanksgiving-lightbox__caption"
+                data-thanksgiving-lightbox-caption
+            ></figcaption>
+
+        </figure>
+
+        <div class="thanksgiving-lightbox__controls">
+
+            <button
+                class="button button--secondary thanksgiving-lightbox__button"
+                type="button"
+                data-thanksgiving-lightbox-prev
+            >
+                Previous
+            </button>
+
+            <p
+                class="thanksgiving-lightbox__position"
+                data-thanksgiving-lightbox-position
+                aria-live="polite"
+                aria-atomic="true"
+            >
+                1 of 11
+            </p>
+
+            <button
+                class="button button--secondary thanksgiving-lightbox__button"
+                type="button"
+                data-thanksgiving-lightbox-next
+            >
+                Next
+            </button>
+
+        </div>
+
+    </div>
+
+</dialog>

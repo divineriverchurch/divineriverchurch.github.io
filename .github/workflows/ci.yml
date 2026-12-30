@@ -52,6 +52,9 @@ jobs:
       - name: Run countdown Node tests
         run: node --test tests/test_countdown.js
 
+      - name: Run lightbox Node tests
+        run: node --test tests/test_lightbox.js
+
       - name: Parse workflow YAML
         run: |
           python - <<'PY'

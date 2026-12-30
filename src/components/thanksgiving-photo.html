@@ -1,0 +1,30 @@
+<figure class="thanksgiving-photo-card {{ thanksgiving_card_class | default('') }}">
+
+    <a
+        class="thanksgiving-photo-card__link"
+        href="{{ asset_url(photo.large) }}"
+        data-thanksgiving-photo="{{ photo.id }}"
+        aria-label="View larger photo: {{ photo.alt }}"
+    >
+
+        <img
+            class="thanksgiving-photo-card__image {{ thanksgiving_image_class | default('') }}"
+            src="{{ asset_url(photo.thumb) }}"
+            alt="{{ photo.alt }}"
+            width="{{ photo.thumb_width }}"
+            height="{{ photo.thumb_height }}"
+            loading="lazy"
+            decoding="async"
+        >
+
+    </a>
+
+    {% if photo.caption %}
+
+    <figcaption class="thanksgiving-photo-card__caption">
+        {{ photo.caption }}
+    </figcaption>
+
+    {% endif %}
+
+</figure>

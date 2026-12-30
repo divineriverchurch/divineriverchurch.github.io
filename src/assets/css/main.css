@@ -6422,3 +6422,335 @@ html[data-theme="dark"] .home-hero-card__service {
     }
 
 }
+
+
+.thanksgiving-home-section__intro {
+    margin-top: var(--space-2);
+    margin-bottom: 0;
+
+    color: var(--color-text-muted);
+
+    font-size: var(--font-size-lg);
+}
+
+.thanksgiving-home-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-4);
+}
+
+.thanksgiving-more-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+}
+
+.thanksgiving-home-section__more {
+    margin-top: var(--space-6);
+    margin-bottom: var(--space-4);
+}
+
+.thanksgiving-home-section__more h3 {
+    margin-bottom: var(--space-1);
+
+    font-size: var(--font-size-xl);
+}
+
+.thanksgiving-home-section__more p {
+    margin-bottom: 0;
+
+    color: var(--color-text-muted);
+}
+
+.thanksgiving-photo-card {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    overflow: hidden;
+
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-lg);
+
+    background: var(--surface-card);
+    box-shadow: 0 8px 22px rgba(30, 58, 138, 0.07);
+
+    transition:
+        border-color var(--transition-fast),
+        box-shadow var(--transition-fast);
+}
+
+.thanksgiving-photo-card:hover {
+    border-color: rgba(46, 43, 122, 0.42);
+    box-shadow: 0 12px 28px rgba(30, 58, 138, 0.13);
+}
+
+html[data-theme="dark"] .thanksgiving-photo-card {
+    box-shadow: 0 8px 24px rgba(3, 7, 18, 0.36);
+}
+
+html[data-theme="dark"] .thanksgiving-photo-card:hover {
+    border-color: rgba(165, 186, 255, 0.46);
+}
+
+.thanksgiving-photo-card__link {
+    display: block;
+    overflow: hidden;
+
+    background: var(--color-surface-alt);
+}
+
+.thanksgiving-photo-card__link:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: -3px;
+}
+
+.thanksgiving-photo-card__image {
+    display: block;
+    width: 100%;
+    height: 100%;
+
+    object-fit: cover;
+    object-position: center top;
+
+    transition: transform var(--transition-normal);
+}
+
+.thanksgiving-photo-card__link:hover .thanksgiving-photo-card__image,
+.thanksgiving-photo-card__link:focus-visible .thanksgiving-photo-card__image {
+    transform: scale(1.025);
+}
+
+.thanksgiving-photo-card__caption {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+
+    color: var(--color-text-muted);
+
+    font-size: var(--font-size-sm);
+    line-height: 1.4;
+}
+
+.thanksgiving-photo-card--featured {
+    grid-column: 1 / -1;
+}
+
+.thanksgiving-photo-card--featured .thanksgiving-photo-card__link {
+    aspect-ratio: 3 / 2;
+}
+
+.thanksgiving-photo-card--supporting .thanksgiving-photo-card__link {
+    aspect-ratio: 1 / 1;
+}
+
+.thanksgiving-photo-card--compact .thanksgiving-photo-card__link {
+    aspect-ratio: 1 / 1;
+}
+
+.thanksgiving-photo-card--context .thanksgiving-photo-card__link {
+    aspect-ratio: 4 / 3;
+}
+
+.thanksgiving-context-section .home-section__header {
+    margin-bottom: var(--space-5);
+}
+
+.thanksgiving-context-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: var(--space-6);
+    align-items: center;
+}
+
+.thanksgiving-context-copy h2 {
+    margin-bottom: var(--space-3);
+}
+
+.thanksgiving-context-copy p:last-child {
+    margin-bottom: 0;
+
+    color: var(--color-text-muted);
+
+    font-size: var(--font-size-lg);
+}
+
+.thanksgiving-context-grid {
+    display: grid;
+    gap: var(--space-4);
+}
+
+.thanksgiving-context-grid--two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.thanksgiving-lightbox {
+    width: min(1040px, calc(100vw - 32px));
+    max-width: none;
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-lg);
+
+    background: var(--surface-card);
+    color: var(--color-text);
+    box-shadow: 0 24px 64px rgba(3, 7, 18, 0.4);
+}
+
+.thanksgiving-lightbox[open] {
+    display: block;
+}
+
+.thanksgiving-lightbox::backdrop {
+    background: rgba(9, 14, 28, 0.78);
+}
+
+.thanksgiving-lightbox__panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    padding: clamp(16px, 3vw, 28px);
+    overflow-y: auto;
+}
+
+.thanksgiving-lightbox__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-4);
+}
+
+.thanksgiving-lightbox__eyebrow {
+    margin-bottom: var(--space-1);
+
+    color: var(--color-primary);
+
+    font-size: var(--font-size-sm);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.thanksgiving-lightbox__title {
+    margin-bottom: 0;
+
+    font-size: clamp(1.4rem, 3vw, 2rem);
+}
+
+.thanksgiving-lightbox__close {
+    flex: 0 0 auto;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.65rem 1rem;
+
+    border: 2px solid var(--color-primary);
+    border-radius: var(--radius-md);
+
+    background: transparent;
+    color: var(--color-primary);
+
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+
+    transition:
+        background-color var(--transition-fast),
+        color var(--transition-fast);
+}
+
+.thanksgiving-lightbox__close:hover {
+    background: var(--color-primary);
+    color: var(--color-primary-text);
+}
+
+.thanksgiving-lightbox__close:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 3px;
+}
+
+.thanksgiving-lightbox__figure {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 0;
+    margin: 0;
+}
+
+.thanksgiving-lightbox__image {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: min(68vh, 620px);
+    max-height: min(68dvh, 620px);
+
+    border-radius: var(--radius-md);
+    background: var(--color-surface-alt);
+
+    object-fit: contain;
+}
+
+.thanksgiving-lightbox__caption {
+    max-width: 720px;
+    margin: 0;
+
+    color: var(--color-text-muted);
+
+    font-size: var(--font-size-sm);
+    line-height: 1.5;
+    text-align: center;
+}
+
+.thanksgiving-lightbox__caption[hidden] {
+    display: none;
+}
+
+.thanksgiving-lightbox__controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.thanksgiving-lightbox__button {
+    min-height: 44px;
+}
+
+.thanksgiving-lightbox__button[data-thanksgiving-lightbox-prev] {
+    justify-self: start;
+}
+
+.thanksgiving-lightbox__button[data-thanksgiving-lightbox-next] {
+    justify-self: end;
+}
+
+.thanksgiving-lightbox__position {
+    margin: 0;
+
+    color: var(--color-text-muted);
+
+    font-size: var(--font-size-sm);
+    font-weight: 700;
+    text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .thanksgiving-photo-card,
+    .thanksgiving-photo-card__image,
+    .thanksgiving-lightbox__close {
+        transition: none !important;
+    }
+
+    .thanksgiving-photo-card__link:hover .thanksgiving-photo-card__image,
+    .thanksgiving-photo-card__link:focus-visible .thanksgiving-photo-card__image {
+        transform: none !important;
+    }
+
+}

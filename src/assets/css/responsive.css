@@ -1347,3 +1347,101 @@
         justify-content: center;
     }
 }
+
+@media (max-width: 900px) {
+
+    .thanksgiving-home-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .thanksgiving-more-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+}
+
+@media (max-width: 760px) {
+
+    .thanksgiving-context-layout {
+        grid-template-columns: 1fr;
+        gap: var(--space-5);
+    }
+
+    .thanksgiving-context-layout .thanksgiving-photo-card {
+        max-width: 620px;
+    }
+
+}
+
+@media (max-width: 640px) {
+
+    .thanksgiving-photo-card__caption {
+        padding: var(--space-2) var(--space-3);
+    }
+
+    .thanksgiving-lightbox {
+        width: calc(100vw - 20px);
+        max-height: calc(100vh - 20px);
+        max-height: calc(100dvh - 20px);
+    }
+
+    .thanksgiving-lightbox__panel {
+        gap: var(--space-3);
+        max-height: calc(100vh - 20px);
+        max-height: calc(100dvh - 20px);
+        padding: var(--space-4);
+    }
+
+    .thanksgiving-lightbox__image {
+        max-height: min(58vh, 520px);
+        max-height: min(58dvh, 520px);
+    }
+
+    .thanksgiving-lightbox__button {
+        padding-inline: var(--space-3);
+    }
+
+}
+
+@media (max-width: 420px) {
+
+    .thanksgiving-context-grid--two {
+        grid-template-columns: 1fr;
+    }
+
+    .thanksgiving-lightbox {
+        width: calc(100vw - 12px);
+        max-height: calc(100vh - 12px);
+        max-height: calc(100dvh - 12px);
+    }
+
+    .thanksgiving-lightbox__panel {
+        max-height: calc(100vh - 12px);
+        max-height: calc(100dvh - 12px);
+        padding: var(--space-3);
+    }
+
+    .thanksgiving-lightbox__close {
+        padding-inline: var(--space-3);
+    }
+
+    .thanksgiving-lightbox__image {
+        max-height: min(52vh, 440px);
+        max-height: min(52dvh, 440px);
+    }
+
+    .thanksgiving-lightbox__controls {
+        gap: var(--space-2);
+    }
+
+    .thanksgiving-lightbox__button {
+        padding-inline: var(--space-2);
+
+        font-size: var(--font-size-sm);
+    }
+
+    .thanksgiving-lightbox__position {
+        font-size: var(--font-size-xs);
+    }
+
+}

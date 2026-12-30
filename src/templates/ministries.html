@@ -155,4 +155,43 @@
 </section>
 
 
+<section
+    class="section section--surface thanksgiving-context-section"
+    aria-labelledby="ministries-church-life-title"
+>
+
+    <div class="container">
+
+        <div class="home-section__header">
+
+            <p class="home-section__eyebrow">
+                Church Life
+            </p>
+
+            <h2 id="ministries-church-life-title">
+                Life at Divine River Church
+            </h2>
+
+            <p>
+                Snapshots from shared church gatherings.
+            </p>
+
+        </div>
+
+        <div class="thanksgiving-context-grid thanksgiving-context-grid--two">
+
+            {% for photo_id in ["1V2A3616", "1V2A3554"] %}
+            {% set photo = thanksgiving_photo(photo_id) %}
+            {% set thanksgiving_card_class = "thanksgiving-photo-card--context" %}
+            {% set thanksgiving_image_class = "" %}
+            {% include "thanksgiving-photo.html" %}
+            {% endfor %}
+
+        </div>
+
+    </div>
+
+</section>
+
+
 {% endblock %}

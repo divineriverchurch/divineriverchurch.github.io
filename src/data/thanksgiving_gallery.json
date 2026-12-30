@@ -1,0 +1,184 @@
+{
+  "photos": [
+    {
+      "id": "1V2A3952",
+      "original_filename": "1V2A3952.jpg",
+      "order": 1,
+      "thumb": "images/thanksgiving/1V2A3952-thumb.webp",
+      "large": "images/thanksgiving/1V2A3952.webp",
+      "width": 1620,
+      "height": 1080,
+      "thumb_width": 1080,
+      "thumb_height": 720,
+      "alt": "Choir singing at Divine River Church with blue and white floral decorations",
+      "caption": "A choir gathered in worship.",
+      "placements": [
+        "home"
+      ]
+    },
+    {
+      "id": "1V2A3459",
+      "original_filename": "1V2A3459.jpg",
+      "order": 2,
+      "thumb": "images/thanksgiving/1V2A3459-thumb.webp",
+      "large": "images/thanksgiving/1V2A3459.webp",
+      "width": 1620,
+      "height": 1080,
+      "thumb_width": 1080,
+      "thumb_height": 720,
+      "alt": "A speaker addressing the congregation inside the church",
+      "caption": "Sharing a message with the congregation.",
+      "placements": [
+        "home",
+        "about"
+      ]
+    },
+    {
+      "id": "1V2A3912",
+      "original_filename": "1V2A3912.jpg",
+      "order": 3,
+      "thumb": "images/thanksgiving/1V2A3912-thumb.webp",
+      "large": "images/thanksgiving/1V2A3912.webp",
+      "width": 1620,
+      "height": 1080,
+      "thumb_width": 1080,
+      "thumb_height": 720,
+      "alt": "A group gathered at the front of the church during a service",
+      "caption": "Gathered together at the front of the church.",
+      "placements": [
+        "home"
+      ]
+    },
+    {
+      "id": "1V2A3416",
+      "original_filename": "1V2A3416.jpg",
+      "order": 4,
+      "thumb": "images/thanksgiving/1V2A3416-thumb.webp",
+      "large": "images/thanksgiving/1V2A3416.webp",
+      "width": 720,
+      "height": 1080,
+      "thumb_width": 720,
+      "thumb_height": 1080,
+      "alt": "A woman singing into a microphone during a church gathering",
+      "caption": "Lifting a song in worship.",
+      "placements": [
+        "home"
+      ]
+    },
+    {
+      "id": "1V2A3539",
+      "original_filename": "1V2A3539.jpg",
+      "order": 5,
+      "thumb": "images/thanksgiving/1V2A3539-thumb.webp",
+      "large": "images/thanksgiving/1V2A3539.webp",
+      "width": 720,
+      "height": 1080,
+      "thumb_width": 720,
+      "thumb_height": 1080,
+      "alt": "A smiling church attendee during a gathering",
+      "caption": "A joyful moment of fellowship.",
+      "placements": [
+        "home"
+      ]
+    },
+    {
+      "id": "1V2A3654",
+      "original_filename": "1V2A3654.jpg",
+      "order": 6,
+      "thumb": "images/thanksgiving/1V2A3654-thumb.webp",
+      "large": "images/thanksgiving/1V2A3654.webp",
+      "width": 1126,
+      "height": 1080,
+      "thumb_width": 1080,
+      "thumb_height": 1036,
+      "alt": "Two worshippers standing together during a church gathering",
+      "caption": "Worshipping together.",
+      "placements": [
+        "home"
+      ]
+    },
+    {
+      "id": "1V2A3616",
+      "original_filename": "1V2A3616.jpg",
+      "order": 7,
+      "thumb": "images/thanksgiving/1V2A3616-thumb.webp",
+      "large": "images/thanksgiving/1V2A3616.webp",
+      "width": 869,
+      "height": 1080,
+      "thumb_width": 869,
+      "thumb_height": 1080,
+      "alt": "A drummer playing during a church gathering",
+      "caption": "Keeping rhythm during worship.",
+      "placements": [
+        "home",
+        "ministries"
+      ]
+    },
+    {
+      "id": "1V2A3554",
+      "original_filename": "1V2A3554.jpg",
+      "order": 8,
+      "thumb": "images/thanksgiving/1V2A3554-thumb.webp",
+      "large": "images/thanksgiving/1V2A3554.webp",
+      "width": 720,
+      "height": 1080,
+      "thumb_width": 720,
+      "thumb_height": 1080,
+      "alt": "A camera operator filming during a church gathering",
+      "caption": "Capturing the gathering on camera.",
+      "placements": [
+        "home",
+        "ministries"
+      ]
+    },
+    {
+      "id": "1V2A3783",
+      "original_filename": "1V2A3783.jpg",
+      "order": 9,
+      "thumb": "images/thanksgiving/1V2A3783-thumb.webp",
+      "large": "images/thanksgiving/1V2A3783.webp",
+      "width": 720,
+      "height": 1080,
+      "thumb_width": 720,
+      "thumb_height": 1080,
+      "alt": "A speaker at a lectern addressing the congregation",
+      "caption": "Speaking from the lectern.",
+      "placements": [
+        "home",
+        "sermons"
+      ]
+    },
+    {
+      "id": "1V2A3991",
+      "original_filename": "1V2A3991.jpg",
+      "order": 10,
+      "thumb": "images/thanksgiving/1V2A3991-thumb.webp",
+      "large": "images/thanksgiving/1V2A3991.webp",
+      "width": 720,
+      "height": 1080,
+      "thumb_width": 720,
+      "thumb_height": 1080,
+      "alt": "A smiling woman in choir attire at a church gathering",
+      "caption": "Joy shared in choir.",
+      "placements": [
+        "home"
+      ]
+    },
+    {
+      "id": "1V2A4088",
+      "original_filename": "1V2A4088.jpg",
+      "order": 11,
+      "thumb": "images/thanksgiving/1V2A4088-thumb.webp",
+      "large": "images/thanksgiving/1V2A4088.webp",
+      "width": 720,
+      "height": 1080,
+      "thumb_width": 720,
+      "thumb_height": 1080,
+      "alt": "Two people posing together at a church gathering",
+      "caption": "Posing together at a church gathering.",
+      "placements": [
+        "home"
+      ]
+    }
+  ]
+}

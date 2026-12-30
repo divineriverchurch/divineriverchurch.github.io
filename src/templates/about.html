@@ -252,4 +252,41 @@
 </section>
 
 
+<section
+    class="section thanksgiving-context-section"
+    aria-labelledby="about-church-life-title"
+>
+
+    <div class="container">
+
+        <div class="thanksgiving-context-layout">
+
+            <div class="thanksgiving-context-copy">
+
+                <p class="home-section__eyebrow">
+                    Church Life
+                </p>
+
+                <h2 id="about-church-life-title">
+                    Life at Divine River Church
+                </h2>
+
+                <p>
+                    A glimpse of our church family gathered in worship.
+                </p>
+
+            </div>
+
+            {% set photo = thanksgiving_photo("1V2A3459") %}
+            {% set thanksgiving_card_class = "thanksgiving-photo-card--context" %}
+            {% set thanksgiving_image_class = "" %}
+            {% include "thanksgiving-photo.html" %}
+
+        </div>
+
+    </div>
+
+</section>
+
+
 {% endblock %}

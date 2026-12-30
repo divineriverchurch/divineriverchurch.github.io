@@ -933,6 +933,502 @@ function initComingUpNext() {
 }
 
 
+function findThanksgivingPhotoIndex(photos, photoId) {
+
+    if (!Array.isArray(photos)) {
+        return -1;
+    }
+
+    return photos.findIndex(
+        (photo) => photo && photo.id === photoId
+    );
+
+}
+
+
+function getThanksgivingPhoto(photos, photoId) {
+
+    const index = findThanksgivingPhotoIndex(photos, photoId);
+
+    return index >= 0 ? photos[index] : null;
+
+}
+
+
+function getThanksgivingWrapIndex(index, total) {
+
+    if (!Number.isInteger(total) || total <= 0) {
+        return -1;
+    }
+
+    const numericIndex = Number.isFinite(index) ? Math.trunc(index) : 0;
+
+    return ((numericIndex % total) + total) % total;
+
+}
+
+
+function getThanksgivingKeyAction(key) {
+
+    if (key === "ArrowLeft") {
+        return "previous";
+    }
+
+    if (key === "ArrowRight") {
+        return "next";
+    }
+
+    if (key === "Escape" || key === "Esc") {
+        return "close";
+    }
+
+    return null;
+
+}
+
+
+function getThanksgivingSwipeAction(deltaX, deltaY = 0, threshold = 50) {
+
+    if (!Number.isFinite(deltaX) || !Number.isFinite(deltaY)) {
+        return null;
+    }
+
+    const minimumDistance = Number.isFinite(threshold)
+        ? Math.abs(threshold)
+        : 50;
+
+    if (
+        Math.abs(deltaX) < minimumDistance ||
+        Math.abs(deltaX) <= Math.abs(deltaY)
+    ) {
+        return null;
+    }
+
+    return deltaX < 0 ? "next" : "previous";
+
+}
+
+
+function getThanksgivingPositionLabel(index, total) {
+
+    const wrapped = getThanksgivingWrapIndex(index, total);
+
+    if (wrapped < 0) {
+        return "";
+    }
+
+    return `${wrapped + 1} of ${total}`;
+
+}
+
+
+function initThanksgivingGallery() {
+
+    const dialog = document.querySelector(
+        "[data-thanksgiving-lightbox]"
+    );
+
+    const dataNode = document.getElementById(
+        "thanksgiving-gallery-data"
+    );
+
+    if (!dialog || !dataNode) {
+        return;
+    }
+
+    let photos = [];
+
+    try {
+        photos = JSON.parse(dataNode.textContent || "[]");
+    } catch (error) {
+        photos = [];
+    }
+
+    if (!Array.isArray(photos)) {
+        return;
+    }
+
+    photos = photos.filter(
+        (photo) => (
+            photo &&
+            typeof photo.id === "string" &&
+            typeof photo.src === "string"
+        )
+    );
+
+    if (photos.length === 0) {
+        return;
+    }
+
+    const imageNode = dialog.querySelector(
+        "[data-thanksgiving-lightbox-image]"
+    );
+
+    const captionNode = dialog.querySelector(
+        "[data-thanksgiving-lightbox-caption]"
+    );
+
+    const positionNode = dialog.querySelector(
+        "[data-thanksgiving-lightbox-position]"
+    );
+
+    const closeButton = dialog.querySelector(
+        "[data-thanksgiving-lightbox-close]"
+    );
+
+    const prevButton = dialog.querySelector(
+        "[data-thanksgiving-lightbox-prev]"
+    );
+
+    const nextButton = dialog.querySelector(
+        "[data-thanksgiving-lightbox-next]"
+    );
+
+    if (
+        !imageNode ||
+        !captionNode ||
+        !positionNode ||
+        !closeButton ||
+        !prevButton ||
+        !nextButton
+    ) {
+        return;
+    }
+
+    let currentIndex = 0;
+    let lastTrigger = null;
+    let isOpen = false;
+    let modalOpen = false;
+    let previousBodyOverflow = "";
+    let previousHtmlOverflow = "";
+    let touchStart = null;
+
+    function renderPhoto(index) {
+
+        currentIndex = getThanksgivingWrapIndex(index, photos.length);
+
+        if (currentIndex < 0) {
+            return;
+        }
+
+        const photo = photos[currentIndex];
+
+        imageNode.src = photo.src;
+        imageNode.alt = photo.alt || "";
+
+        if (Number.isFinite(photo.width) && photo.width > 0) {
+            imageNode.setAttribute("width", String(photo.width));
+        } else {
+            imageNode.removeAttribute("width");
+        }
+
+        if (Number.isFinite(photo.height) && photo.height > 0) {
+            imageNode.setAttribute("height", String(photo.height));
+        } else {
+            imageNode.removeAttribute("height");
+        }
+
+        captionNode.textContent = photo.caption || "";
+        captionNode.hidden = !photo.caption;
+        positionNode.textContent = getThanksgivingPositionLabel(
+            currentIndex,
+            photos.length
+        );
+
+    }
+
+    function getFocusableElements() {
+
+        return Array.from(
+            dialog.querySelectorAll(
+                'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+            )
+        ).filter(
+            (element) => (
+                !element.hidden &&
+                element.getAttribute("aria-hidden") !== "true"
+            )
+        );
+
+    }
+
+    function lockScroll() {
+
+        previousBodyOverflow = document.body.style.overflow;
+        previousHtmlOverflow = document.documentElement.style.overflow;
+        document.body.style.overflow = "hidden";
+        document.documentElement.style.overflow = "hidden";
+
+    }
+
+    function unlockScroll() {
+
+        document.body.style.overflow = previousBodyOverflow;
+        document.documentElement.style.overflow = previousHtmlOverflow;
+
+    }
+
+    function finishClose() {
+
+        if (!isOpen) {
+            return;
+        }
+
+        isOpen = false;
+        touchStart = null;
+        unlockScroll();
+        imageNode.removeAttribute("src");
+        imageNode.removeAttribute("width");
+        imageNode.removeAttribute("height");
+        imageNode.alt = "";
+        captionNode.textContent = "";
+        captionNode.hidden = true;
+
+        const trigger = lastTrigger;
+        lastTrigger = null;
+
+        if (
+            trigger &&
+            typeof trigger.focus === "function" &&
+            document.contains(trigger)
+        ) {
+            trigger.focus({ preventScroll: true });
+        }
+
+    }
+
+    function openGallery(index, trigger) {
+
+        const nextIndex = getThanksgivingWrapIndex(index, photos.length);
+
+        if (nextIndex < 0 || isOpen) {
+            return;
+        }
+
+        lastTrigger = trigger || document.activeElement;
+        renderPhoto(nextIndex);
+        lockScroll();
+        isOpen = true;
+        modalOpen = typeof dialog.showModal === "function";
+
+        try {
+
+            if (modalOpen) {
+                if (!dialog.open) {
+                    dialog.showModal();
+                }
+            } else {
+                dialog.setAttribute("open", "");
+            }
+
+        } catch (error) {
+            modalOpen = false;
+            dialog.setAttribute("open", "");
+        }
+
+        closeButton.focus({ preventScroll: true });
+
+    }
+
+    function closeGallery() {
+
+        if (!isOpen) {
+            return;
+        }
+
+        if (modalOpen && dialog.open && typeof dialog.close === "function") {
+
+            try {
+                dialog.close();
+            } catch (error) {
+                dialog.removeAttribute("open");
+            }
+
+        } else {
+            dialog.removeAttribute("open");
+        }
+
+        finishClose();
+
+    }
+
+    function handleGalleryKeydown(event) {
+
+        const action = getThanksgivingKeyAction(event.key);
+
+        if (action === "previous") {
+            event.preventDefault();
+            renderPhoto(currentIndex - 1);
+            return;
+        }
+
+        if (action === "next") {
+            event.preventDefault();
+            renderPhoto(currentIndex + 1);
+            return;
+        }
+
+        if (action === "close") {
+            event.preventDefault();
+            closeGallery();
+            return;
+        }
+
+        if (event.key !== "Tab") {
+            return;
+        }
+
+        const focusable = getFocusableElements();
+
+        if (focusable.length === 0) {
+            event.preventDefault();
+            return;
+        }
+
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+
+        if (!dialog.contains(document.activeElement)) {
+            event.preventDefault();
+
+            if (event.shiftKey) {
+                last.focus({ preventScroll: true });
+            } else {
+                first.focus({ preventScroll: true });
+            }
+
+            return;
+        }
+
+        if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus({ preventScroll: true });
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus({ preventScroll: true });
+        }
+
+    }
+
+    document.addEventListener("click", (event) => {
+
+        if (
+            event.defaultPrevented ||
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey ||
+            !(event.target instanceof Element)
+        ) {
+            return;
+        }
+
+        const trigger = event.target.closest(
+            "[data-thanksgiving-photo]"
+        );
+
+        if (!trigger) {
+            return;
+        }
+
+        const index = findThanksgivingPhotoIndex(
+            photos,
+            trigger.dataset.thanksgivingPhoto
+        );
+
+        if (index < 0) {
+            return;
+        }
+
+        event.preventDefault();
+        openGallery(index, trigger);
+
+    });
+
+    closeButton.addEventListener("click", closeGallery);
+
+    prevButton.addEventListener("click", () => {
+
+        if (isOpen) {
+            renderPhoto(currentIndex - 1);
+        }
+
+    });
+
+    nextButton.addEventListener("click", () => {
+
+        if (isOpen) {
+            renderPhoto(currentIndex + 1);
+        }
+
+    });
+
+    dialog.addEventListener("keydown", handleGalleryKeydown);
+
+    dialog.addEventListener("cancel", (event) => {
+
+        event.preventDefault();
+        closeGallery();
+
+    });
+
+    dialog.addEventListener("close", finishClose);
+
+    dialog.addEventListener("click", (event) => {
+
+        if (event.target === dialog) {
+            closeGallery();
+        }
+
+    });
+
+    dialog.addEventListener("touchstart", (event) => {
+
+        if (event.touches.length !== 1) {
+            touchStart = null;
+            return;
+        }
+
+        touchStart = {
+            x: event.touches[0].clientX,
+            y: event.touches[0].clientY
+        };
+
+    }, { passive: true });
+
+    dialog.addEventListener("touchcancel", () => {
+        touchStart = null;
+    }, { passive: true });
+
+    dialog.addEventListener("touchend", (event) => {
+
+        if (!touchStart || event.changedTouches.length !== 1) {
+            touchStart = null;
+            return;
+        }
+
+        const touch = event.changedTouches[0];
+        const action = getThanksgivingSwipeAction(
+            touch.clientX - touchStart.x,
+            touch.clientY - touchStart.y
+        );
+
+        touchStart = null;
+
+        if (!isOpen || !action) {
+            return;
+        }
+
+        renderPhoto(
+            action === "next" ? currentIndex + 1 : currentIndex - 1
+        );
+
+    }, { passive: true });
+
+}
+
+
 const programmeVisibilityApi = {
     parseHHMM,
     getZonedParts,
@@ -944,8 +1440,21 @@ const programmeVisibilityApi = {
 };
 
 
+const thanksgivingGalleryApi = {
+    findThanksgivingPhotoIndex,
+    getThanksgivingPhoto,
+    getThanksgivingWrapIndex,
+    getThanksgivingKeyAction,
+    getThanksgivingSwipeAction,
+    getThanksgivingPositionLabel
+};
+
+
 if (typeof module !== "undefined" && module.exports) {
-    module.exports = programmeVisibilityApi;
+    module.exports = {
+        ...programmeVisibilityApi,
+        ...thanksgivingGalleryApi
+    };
 }
 
 
@@ -2964,6 +3473,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
     initComingUpNext();
+
+    initThanksgivingGallery();
 
 
     // ========================================================
