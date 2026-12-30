@@ -194,7 +194,7 @@ Use this runbook when a staff member changes role, leaves the team, or a credent
 6. Review `ADMIN_AUDIT_PATH` entries for actions by the revoked actor; preserve a copy before any retention cleanup.
 7. Confirm unauthenticated and revoked-email requests receive 401/403 with no side effects (`AT20`).
 8. If private gallery backups are stored externally, rotate access credentials and verify backup hashes before continuing operations.
-9. Run `python3 -m pytest -q` (current suite: 158 tests) and confirm no secrets or staff allow-lists exist in `dist/` (`REG05`).
+9. Run `python3 -m pytest -q` (current suite: 162 tests) and confirm no secrets or staff allow-lists exist in `dist/` (`REG05`).
 
 ## Operational guardrails
 
@@ -214,3 +214,12 @@ Use this runbook when a staff member changes role, leaves the team, or a credent
 - Scheduler `event-lifecycle-refresh.yml` runs daily at `00:00 UTC` / `03:00 EAT`, queues instead of cancelling, and deploys only from `refs/heads/main`. `CLOUDFLARE_DEPLOY_HOOK_URL` comes from encrypted secrets and is never printed. `scripts/trigger_deploy_hook.py` reports acceptance with an explicit build-completion disclaimer.
 - Manual workflows `gallery-backup-verify.yml` and `gallery-cleanup-plan.yml` remain read-only / dry-run only.
 - Draft idempotency keys are actor/operation scoped with a payload hash; legacy global keys migrate only after a verified online backup, and retries recheck ownership/RBAC before returning private draft data.
+
+## Correction 4 - Connected staff dashboard, canonical reviewed updates, and gallery workflow
+
+- `/admin` renders canonical event/programme/recording forms plus gallery upload, Refresh event details, direct draft links/status/revision after save, and publication status. Stale writes send `expected_revision` and surface `409` reload guidance.
+- Canonical drafts (`target_type` = `event`, `programme`, or `recording`) are approveable into reviewed draft PRs against `main` through `admin_worker/canonical_updates.py` + `admin_worker/github_app.py`. Event edits update `src/data/events.json`, programme edits update `src/data/programmes.json` (including recurrence times), and recording edits add/update `src/data/event_videos.json` only for existing canonical events. No protected canonical data is changed by tests.
+- Canonical PRs use only redacted public payload fields, checked Contents API `PUT`s with exact blob SHAs, allow-listed target paths, and reuse an existing matching draft PR on retry. Legacy non-canonical draft PR behavior remains unchanged.
+- `/admin/drafts/{id}` supports field-level preview, raw-details fallback, revision-checked Submit for review / Approve / Return for changes, PR-failed banner, and independent approval (self-approval unavailable and forbidden).
+- Gallery flow: `/admin/gallery/replacements/{id}/preview` shows staged images and honest status, independent approval only for another eligible approver, Prepare draft PR, deployment verification using the auto-loaded tracked commit (no typed hashes), and rollback. `PR failed`, `stale`, and `pr_merged` never claim the site is live.
+- Focused tests: `tests/test_admin_mvp.py::test_Correction4_*` and `tests/test_task3_public_gallery.py::test_Correction4_*`; all use isolated `tmp_path` fixtures and fake GitHub transports.

@@ -18,7 +18,7 @@ Full suite command:
 python3 -m pytest -q -rs
 ```
 
-Latest result: `158 passed, 0 skipped` (verified 2026-12-29 on Correction 3 branch).
+Latest result: `162 passed, 0 skipped` (verified 2026-12-30 on Correction 4 branch).
 
 Supporting verification:
 
@@ -200,3 +200,14 @@ Branch `prototype-4-final-corrections` hardens the gallery GitHub App handoff an
 - Cleanup preview/request/approve return `409 cleanup_blocked` while a publication is `pr_pending`, `pr_created`, `pr_merged`, `failed`, or `stale`.
 - `tests/test_task3_public_gallery.py` uses a strict in-memory fake GitHub transport and isolated `tmp_path` storage (no live GitHub, production data, or media changes) covering allow-listing, stale source, blob conflicts, partial PUT resume, PR retry/idempotency, deferred activation, verification, cleanup gating, RBAC, and absence of staff emails in PR payloads.
 - Full suite: `158 passed, 0 skipped` (verified 2026-12-29).
+
+## Correction 4 - Connected staff dashboard workflows and direct canonical draft PRs
+
+Branch `prototype-4-final-corrections` connects protected staff workflows end to end without auto-publishing.
+
+- `admin_worker/canonical_updates.py` normalizes canonical event/programme/recording drafts, validates dates/times/YouTube URLs, preserves unrelated canonical data, and emits deterministic JSON. Event `display_date` includes the weekday; new events derive `display_time` from `start_time`; programme recurrence weekday/start/end stay synchronized.
+- `GitHubAppAdapter.create_draft_pr` routes canonical drafts to `_create_canonical_draft_pr`: redacted public payload only, fixed `base=main`, opaque `head=approved-update/<draft_id>`, `draft=True`, checked Contents API `PUT`s with exact blob SHAs, allow-listed target paths, and matching draft PR reuse. Legacy drafts remain on the legacy path/base branch.
+- `admin_worker/app.py` validates canonical targets on submission, enforces `expected_revision` (`409` on stale writes), supports preview/approve/reject revision checks, exposes canonical catalogue and gallery context/publications to templates, and records recording YouTube URLs.
+- Staff dashboard, draft preview, and gallery preview templates now provide connected forms/actions, field-level preview, revision-aware review buttons, self-approval exclusion, field labels for accessibility, mobile layout, direct draft links, gallery context refresh, automatic tracked commit SHA for verification, and honest `PR failed`/`staged`/`deployment_verified` labels.
+- Focused tests: `tests/test_admin_mvp.py::test_Correction4_canonical_event_draft_uses_revision_checks_and_canonical_target`, `tests/test_admin_mvp.py::test_Correction4_gallery_preview_does_not_offer_requester_self_approval`, `tests/test_task3_public_gallery.py::test_Correction4_canonical_adapter_updates_event_programme_and_recording_against_main`, and `tests/test_task3_public_gallery.py::test_Correction4_canonical_adapter_resumes_and_reuses_existing_draft_pr`.
+- Full suite: `162 passed, 0 skipped` (verified 2026-12-30).

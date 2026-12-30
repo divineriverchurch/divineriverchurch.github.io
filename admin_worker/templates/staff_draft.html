@@ -6,18 +6,37 @@
   <meta name="csrf-token" content="{{ csrf_token }}">
   <title>Draft Review · Divine River</title>
   <style>
-    :root { --p: #2E2B7A; --s: #F8FAFF; --b: rgba(46,43,122,.22); --t: #171A33; }
-    @media (prefers-color-scheme: dark) { :root { --p: #9FB2FF; --s: #152244; --b: rgba(129,156,255,.24); --t: #EEF2FF; } }
+    :root { --p: #2E2B7A; --s: #F8FAFF; --b: rgba(46,43,122,.22); --t: #171A33; --m: #555B7A; --d: #9F1C1C; }
+    @media (prefers-color-scheme: dark) { :root { --p: #9FB2FF; --s: #152244; --b: rgba(129,156,255,.24); --t: #EEF2FF; --m: #B9C3E6; --d: #FFB4B4; } }
+    * { box-sizing: border-box; }
     body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--t); background: var(--s); }
     header, main { max-width: 900px; margin: 0 auto; padding: 1rem; }
     .card { border: 1px solid var(--b); border-radius: .8rem; padding: 1rem; margin-bottom: 1rem; }
-    dt { font-weight: 800; } dd { margin: 0 0 .6rem; overflow-wrap: anywhere; }
-    button { font: inherit; min-height: 44px; padding: .6rem 1rem; border: 0; border-radius: .5rem; background: var(--p); color: #fff; font-weight: 800; cursor: pointer; }
+    h1, h2, h3 { line-height: 1.2; }
+    dl { display: grid; grid-template-columns: minmax(9rem, 14rem) 1fr; gap: .35rem .8rem; margin: 0; }
+    dt { font-weight: 800; } dd { margin: 0; overflow-wrap: anywhere; }
+    .field-preview { border-top: 1px solid var(--b); padding: .65rem 0; }
+    .field-preview:first-child { border-top: 0; }
+    .field-label { display: block; font-size: .86rem; font-weight: 800; color: var(--m); text-transform: uppercase; letter-spacing: .03em; }
+    .field-value { display: block; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .empty { color: var(--m); font-style: italic; }
+    .optional { font-weight: 400; color: var(--m); }
+    textarea { width: 100%; font: inherit; padding: .55rem; border-radius: .5rem; border: 1px solid var(--b); background: transparent; color: var(--t); }
+    button, a.button { display: inline-block; font: inherit; min-height: 44px; padding: .6rem 1rem; border: 0; border-radius: .5rem; background: var(--p); color: #fff; font-weight: 800; cursor: pointer; text-decoration: none; }
     button.secondary { background: transparent; color: var(--p); border: 1px solid var(--b); }
-    button:focus-visible, a:focus-visible { outline: 3px solid var(--p); outline-offset: 2px; }
-    .actions { display: flex; flex-wrap: wrap; gap: .6rem; }
-    .status { min-height: 1.5rem; }
-    @media (max-width: 1023px) { header, main { padding: .75rem; } .actions { flex-direction: column; } button { width: 100%; } }
+    button:disabled { opacity: .65; cursor: wait; }
+    button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 3px solid var(--p); outline-offset: 2px; }
+    .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .75rem; }
+    .status { min-height: 1.5rem; margin-top: .75rem; overflow-wrap: anywhere; }
+    .status.error, .failed { color: var(--d); font-weight: 800; }
+    .banner { border: 1px solid var(--b); border-radius: .5rem; padding: .65rem; }
+    pre { overflow: auto; padding: .75rem; border-radius: .5rem; border: 1px solid var(--b); }
+    @media (max-width: 1023px) {
+      header, main { padding: .75rem; }
+      dl { grid-template-columns: 1fr; }
+      .actions { flex-direction: column; }
+      button, a.button { width: 100%; text-align: center; }
+    }
   </style>
 </head>
 <body>
@@ -31,41 +50,92 @@
     <h2 id="draft-meta">Draft record</h2>
     <dl>
       <dt>ID</dt><dd>{{ draft.id }}</dd>
+      <dt>Target</dt><dd>{{ draft.target_type or "general" }} · {{ draft.target_id or draft.event_id }}</dd>
       <dt>Event / programme</dt><dd>{{ draft.event_id }}</dd>
-      <dt>Status</dt><dd>{{ draft.status }}</dd>
-      <dt>Revision</dt><dd>{{ draft.revision }}</dd>
+      <dt>Status</dt><dd id="draft-status">{{ draft.status }}</dd>
+      <dt>Revision</dt><dd id="draft-revision">{{ draft.revision }}</dd>
       <dt>Submitted by</dt><dd>{{ draft.created_by }}</dd>
       <dt>Approval</dt><dd>{{ draft.approval_status }}</dd>
       {% if draft.approved_by %}<dt>Approved by</dt><dd>{{ draft.approved_by }}</dd>{% endif %}
       {% if draft.rejection_reason %}<dt>Return reason</dt><dd>{{ draft.rejection_reason }}</dd>{% endif %}
+      {% if draft.pr_url %}<dt>Draft PR</dt><dd><a href="{{ draft.pr_url }}" rel="noopener noreferrer">{{ draft.pr_url }}</a></dd>{% endif %}
+      {% if draft.branch %}<dt>Branch</dt><dd>{{ draft.branch }}</dd>{% endif %}
     </dl>
+    {% if pr_failed %}
+    <p class="banner failed" role="alert">PR failed. The approved draft was recorded, but no branch or pull request exists. Do not describe this change as published.</p>
+    {% elif draft.status == "approved" and draft.branch %}
+    <p class="banner">Draft PR created for human review. Nothing is live until review, merge and deployment verification finish.</p>
+    {% endif %}
   </section>
 
   <section class="card" aria-labelledby="preview-title">
     <h2 id="preview-title">Protected preview</h2>
-    <h3>Details</h3>
-    <pre>{{ draft.details | tojson(indent=2) }}</pre>
+    <p class="field-preview-note">Field-level preview of the proposed content. Private notes and credentials are not shown.</p>
+    <div class="field-preview" data-field="title">
+      <span class="field-label">Title</span>
+      <span class="field-value">{{ draft.title }}</span>
+    </div>
+    <div class="field-preview" data-field="target">
+      <span class="field-label">Canonical target</span>
+      <span class="field-value">{{ draft.target_type or "general" }} · {{ draft.target_id or draft.event_id }}</span>
+    </div>
+    {% for key, label in [("summary", "Summary"), ("description", "Description"), ("date", "Date"), ("display_date", "Display date"), ("start_time", "Start time"), ("end_time", "End time"), ("display_time", "Display time"), ("day", "Day"), ("venue", "Venue"), ("venue_short", "Venue label"), ("admission", "Admission"), ("contact", "Contact")] %}
+    {% if draft.details is mapping and draft.details.get(key) %}
+    <div class="field-preview" data-field="{{ key }}">
+      <span class="field-label">{{ label }}</span>
+      <span class="field-value">{{ draft.details.get(key) }}</span>
+    </div>
+    {% endif %}
+    {% endfor %}
     {% if draft.video_links %}
-    <h3>YouTube recordings</h3>
-    <ul>{% for link in draft.video_links %}<li><a href="{{ link }}" rel="noopener noreferrer">{{ link }}</a></li>{% endfor %}</ul>
+    <div class="field-preview" data-field="video_links">
+      <span class="field-label">YouTube recordings</span>
+      <ul>{% for link in draft.video_links %}<li><a href="{{ link }}" rel="noopener noreferrer">{{ link }}</a></li>{% endfor %}</ul>
+    </div>
+    {% elif draft.details is mapping and draft.details.get("url") %}
+    <div class="field-preview" data-field="url">
+      <span class="field-label">YouTube recording</span>
+      <span class="field-value">{{ draft.details.get("url") }}</span>
+    </div>
     {% endif %}
     {% if draft.media_requests %}
-    <h3>Requested media</h3>
-    <ul>{% for item in draft.media_requests %}<li>{{ item.path }}{% if item.alt %} · {{ item.alt }}{% endif %}</li>{% endfor %}</ul>
+    <div class="field-preview" data-field="media_requests">
+      <span class="field-label">Requested media</span>
+      <ul>{% for item in draft.media_requests %}<li>{{ item.path }}{% if item.alt %} · {{ item.alt }}{% endif %}</li>{% endfor %}</ul>
+    </div>
     {% endif %}
+    <details style="margin-top:.8rem">
+      <summary>Raw details JSON</summary>
+      <pre>{{ draft.details | tojson(indent=2) }}</pre>
+    </details>
   </section>
+
+  {% if can_request_preview %}
+  <section class="card" aria-labelledby="submit-review">
+    <h2 id="submit-review">Submit for review</h2>
+    <p>Requesting review locks this revision {{ draft.revision }} for an independent approver. You cannot approve your own draft.</p>
+    <div class="actions">
+      <button type="button" data-action="preview">Submit for review</button>
+    </div>
+    <p class="status" role="status" aria-live="polite"></p>
+  </section>
+  {% endif %}
 
   {% if can_approve %}
   <section class="card" aria-labelledby="review-actions">
     <h2 id="review-actions">Review actions</h2>
-    <p>Approval is recorded against revision {{ draft.revision }}. You cannot approve your own draft.</p>
+    <p>Approval is recorded against revision {{ draft.revision }}. You cannot approve your own draft. Approval prepares a reviewed draft PR and does not publish or merge anything.</p>
     <label for="review-note">Review note <span class="optional">(optional)</span></label>
-    <textarea id="review-note" rows="3" style="width:100%"></textarea>
+    <textarea id="review-note" rows="3"></textarea>
     <div class="actions">
       <button type="button" data-action="approve">Approve</button>
       <button type="button" class="secondary" data-action="reject">Return for changes</button>
     </div>
-    <p class="status" role="status"></p>
+    <p class="status" role="status" aria-live="polite"></p>
+  </section>
+  {% elif draft.status == "approved" and not can_request_preview %}
+  <section class="card">
+    <p>This draft has been approved and handed to a draft pull request for human review.</p>
   </section>
   {% endif %}
 
@@ -80,22 +150,54 @@
 (() => {
   const csrf = document.querySelector('meta[name="csrf-token"]').content;
   const draftId = {{ draft.id | tojson }};
+  const expectedRevision = {{ draft.revision | tojson }};
+  const requestJson = async (endpoint, payload) => {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf, "Accept": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    let result = {};
+    try { result = await response.json(); } catch (error) { result = {}; }
+    return { response, result };
+  };
   document.querySelectorAll("[data-action]").forEach((button) => {
     button.addEventListener("click", async () => {
-      const status = document.querySelector(".status");
+      const status = button.closest(".card").querySelector(".status");
       const action = button.dataset.action;
-      const endpoint = action === "approve" ? "/admin/approve" : "/admin/reject";
+      const endpoint = action === "approve" ? "/admin/approve" : (action === "reject" ? "/admin/reject" : "/admin/preview");
       const note = document.getElementById("review-note")?.value || "";
+      const payload = { draft_id: draftId, expected_revision: expectedRevision, revision: expectedRevision };
+      if (action === "reject") payload.reason = note;
+      button.disabled = true;
+      status.classList.remove("error");
+      status.textContent = action === "approve" ? "Approving and preparing draft PR..." : (action === "reject" ? "Returning draft..." : "Submitting for review...");
       try {
-        const response = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-          body: JSON.stringify({ draft_id: draftId, reason: note })
-        });
-        const result = await response.json();
-        status.textContent = response.ok ? "Review recorded." : (result.error?.message || "Request failed.");
+        const { response, result } = await requestJson(endpoint, payload);
+        if (!response.ok) {
+          const message = result.error?.message || "Request failed.";
+          status.textContent = response.status === 409 ? `${message} Reload this draft before trying again.` : message;
+          status.classList.add("error");
+          return;
+        }
+        const updated = result.draft || {};
+        if (updated.status) document.getElementById("draft-status").textContent = updated.status;
+        if (updated.revision) document.getElementById("draft-revision").textContent = updated.revision;
+        let message = action === "approve" ? "Approved against this revision." : (action === "reject" ? "Returned for changes." : "Submitted for review.");
+        if (action === "approve") {
+          if (updated.pr_url) {
+            message = `Draft PR created: ${updated.pr_url}`;
+          } else if (updated.status === "approved" && !updated.branch) {
+            message = "PR failed. The draft is approved, but no branch or pull request exists.";
+            status.classList.add("error");
+          }
+        }
+        status.textContent = message;
       } catch (error) {
         status.textContent = "Request failed.";
+        status.classList.add("error");
+      } finally {
+        button.disabled = false;
       }
     });
   });

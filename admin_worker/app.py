@@ -36,6 +36,12 @@ from .gallery_media import (
     RevisionConflictError,
 )
 from .github_app import GitHubAppError, GitHubPR, public_payload_sha256
+from .canonical_updates import (
+    TARGET_ID_FIELDS,
+    TARGET_TYPES,
+    CanonicalUpdateError,
+    normalize_target_type,
+)
 from .idempotency import (
     DEFAULT_OPERATION,
     idempotency_payload_hash,
@@ -110,6 +116,57 @@ def _normalized_draft_scope(draft: Mapping[str, Any]) -> tuple[str, str, str | N
 def _same_actor(left: Any, right: Any) -> bool:
     normalized_left = normalize_actor_identity(left)
     return bool(normalized_left) and normalized_left == normalize_actor_identity(right)
+
+
+def _payload_revision(payload: Mapping[str, Any], draft: Mapping[str, Any]) -> int | None:
+    raw = payload.get("expected_revision")
+    if raw is None:
+        raw = payload.get("revision")
+    if raw is None:
+        return draft.get("revision")
+    if isinstance(raw, bool):
+        raise ApiError("expected_revision is invalid.")
+    try:
+        expected = int(raw)
+    except (TypeError, ValueError) as exc:
+        raise ApiError("expected_revision is invalid.") from exc
+    current = draft.get("revision")
+    if current is None or expected != int(current):
+        raise ConflictError("The draft changed since it was loaded; reload and retry.")
+    return expected
+
+
+def _load_canonical_catalogue() -> dict[str, list[dict[str, Any]]]:
+    def load(name: str, key: str) -> list[dict[str, Any]]:
+        try:
+            data = json.loads((PROJECT_ROOT / "src" / "data" / name).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return []
+        items = data.get(key) if isinstance(data, dict) else None
+        if not isinstance(items, list):
+            return []
+        return [
+            {
+                "id": item.get("id") or item.get("event_id"),
+                "title": item.get("title") or item.get("name") or "",
+                "published": bool(item.get("published")),
+                "date": item.get("date"),
+                "day": item.get("day"),
+                "start_time": item.get("start_time"),
+                "end_time": item.get("end_time"),
+            }
+            for item in items
+            if isinstance(item, dict) and isinstance(item.get("id") or item.get("event_id"), str)
+        ]
+
+    videos = load("event_videos.json", "videos")
+    for item in videos:
+        item["title"] = item.get("title") or "Recording"
+    return {
+        "events": load("events.json", "events"),
+        "programmes": load("programmes.json", "programmes"),
+        "recordings": videos,
+    }
 
 
 @dataclass(frozen=True)
@@ -189,12 +246,30 @@ class DraftStore:
                     return copy.deepcopy(draft)
         return None
 
-    def update(self, draft_id: str, changes: Mapping[str, Any]) -> dict[str, Any]:
+    def update(
+        self,
+        draft_id: str,
+        changes: Mapping[str, Any],
+        expected_revision: int | None = None,
+    ) -> dict[str, Any]:
         with self._lock:
             draft = self._drafts.get(draft_id)
             if draft is None:
                 raise NotFoundError("Draft not found.")
+            revision = int(draft.get("revision", 1))
+            if expected_revision is not None and revision != expected_revision:
+                raise ConflictError("The draft changed since it was loaded; reload and retry.")
             draft.update(copy.deepcopy(dict(changes)))
+            revision += 1
+            draft["revision"] = revision
+            return copy.deepcopy(draft)
+
+    def attach_pr(self, draft_id: str, values: Mapping[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            draft = self._drafts.get(draft_id)
+            if draft is None:
+                raise NotFoundError("Draft not found.")
+            draft.update(copy.deepcopy(dict(values)))
             return copy.deepcopy(draft)
 
     def list_for(self, identity: Identity) -> list[dict[str, Any]]:
@@ -450,6 +525,9 @@ class AdminAPI:
         match = re.fullmatch(r"/admin/gallery/replacements/([A-Za-z0-9_-]+)/publish", route)
         if method == "POST" and match:
             return self._publish_gallery_replacement(identity, match.group(1), body)
+        if method == "GET" and route == "/admin/gallery/publications":
+            require_permission(identity, "read_gallery")
+            return Response(200, {"publications": self.gallery_prs.list_all()})
         match = re.fullmatch(r"/admin/gallery/publications/([A-Za-z0-9_-]+)", route)
         if method == "GET" and match:
             return self._get_gallery_publication(identity, match.group(1))
@@ -515,6 +593,11 @@ class AdminAPI:
             csrf_token=self.csrf.issue(identity),
             can_approve=identity.role in {"content_approver", "administrator"},
             is_admin=identity.role == "administrator",
+            catalogue=_load_canonical_catalogue(),
+            source_commit_sha=self.config.source_revision,
+            gallery_publications=self.gallery_prs.list_all()[:100],
+            gallery_max_file_bytes=self.config.gallery_max_file_bytes,
+            gallery_max_total_bytes=self.config.gallery_max_total_bytes,
         )
         return self._html(200, html)
 
@@ -525,14 +608,21 @@ class AdminAPI:
             raise ForbiddenError("You cannot read this private draft.")
         can_approve = (
             identity.role in {"content_approver", "administrator"}
-            and draft.get("created_by") != identity.email
+            and not _same_actor(draft.get("created_by"), identity.email)
             and draft.get("status") == "preview_requested"
         )
+        can_request_preview = (
+            _same_actor(draft.get("created_by"), identity.email)
+            and draft.get("status") in {"draft", "rejected", "preview_requested"}
+        )
+        pr_failed = draft.get("status") == "approved" and not draft.get("branch")
         html = self.templates.get_template("staff_draft.html").render(
             identity=identity,
             draft=draft,
             csrf_token=self.csrf.issue(identity),
             can_approve=can_approve,
+            can_request_preview=can_request_preview,
+            pr_failed=pr_failed,
             is_admin=identity.role == "administrator",
         )
         return self._html(200, html)
@@ -548,7 +638,23 @@ class AdminAPI:
         payload = self._json_body(body)
         if not self._is_allowed_submitter(identity, payload):
             raise ForbiddenError("Your role is not permitted to submit this change.")
-        event_id = _require_string(payload.get("event_id"), "event_id", maximum=80)
+        try:
+            target_type = normalize_target_type(
+                payload.get("target_type") or payload.get("kind") or payload.get("draft_type")
+            )
+        except CanonicalUpdateError as exc:
+            raise ApiError(str(exc)) from exc
+        raw_target_id = None
+        if target_type:
+            id_field = TARGET_ID_FIELDS[target_type]
+            raw_target_id = (
+                payload.get(id_field)
+                or payload.get("target_id")
+                or payload.get("event_id")
+            )
+        else:
+            raw_target_id = payload.get("event_id")
+        event_id = _require_string(raw_target_id, "event_id", maximum=80)
         if not EVENT_ID_RE.fullmatch(event_id):
             raise ApiError("event_id is invalid.")
         title = _require_string(payload.get("title"), "title", maximum=200)
@@ -559,6 +665,23 @@ class AdminAPI:
         if change_type in {"code", "template", "script"}:
             require_permission(identity, "modify_code")
         details = _validate_details(payload.get("details"))
+        if target_type == "recording":
+            for url_key in ("url", "youtube_url"):
+                top_level = _optional_string(payload.get(url_key), url_key, maximum=500)
+                if top_level:
+                    details.setdefault("url", top_level)
+            raw_url = details.get("url") or details.get("youtube_url")
+            if not raw_url:
+                links = payload.get("video_links")
+                if isinstance(links, list) and links:
+                    raw_url = links[0]
+            if not isinstance(raw_url, str) or not raw_url.strip():
+                raise ApiError("A recording requires a YouTube URL.")
+            try:
+                youtube_video_id(raw_url.strip())
+            except EventVideoError as exc:
+                raise ApiError("Every video link must be a valid YouTube URL.") from exc
+            details["url"] = raw_url.strip()
         video_links = _validate_video_links(payload.get("video_links"))
         media_requests = _validate_media_requests(payload.get("media_requests"))
         request_id = normalize_request_id(
@@ -566,7 +689,7 @@ class AdminAPI:
         )
         actor_identity = normalize_actor_identity(identity.email)
         operation = normalize_operation(DEFAULT_OPERATION)
-        normalized_fields = {
+        normalized_fields: dict[str, Any] = {
             "event_id": event_id,
             "title": title,
             "change_type": change_type,
@@ -574,6 +697,10 @@ class AdminAPI:
             "video_links": video_links,
             "media_requests": media_requests,
         }
+        if target_type:
+            normalized_fields["target_type"] = target_type
+            normalized_fields["target_id"] = event_id
+            normalized_fields[TARGET_ID_FIELDS[target_type]] = event_id
         payload_hash = idempotency_payload_hash(normalized_fields)
         if request_id:
             existing = self.drafts.find_by_idempotency(
@@ -643,18 +770,21 @@ class AdminAPI:
             draft["created_by"], identity.email
         ):
             raise ForbiddenError("You can only request previews for your own drafts.")
-        if draft["status"] not in {"draft", "preview_requested"}:
+        if draft["status"] not in {"draft", "rejected", "preview_requested"}:
             raise ConflictError("This draft is not in a previewable state.")
+        expected_revision = _payload_revision(payload, draft)
         now = utc_timestamp(self.config.clock)
         updated = self.drafts.update(
             draft_id,
             {
                 "status": "preview_requested",
+                "approval_status": "pending",
+                "rejection_reason": None,
                 "updated_at": now,
                 "preview_requested_by": identity.email,
                 "preview_requested_at": now,
             },
-            expected_revision=draft.get("revision"),
+            expected_revision=expected_revision,
         )
         self._record(identity, "preview_requested", draft_id, draft.get("commit_sha"), {})
         return Response(202, {"draft": updated})
@@ -668,6 +798,7 @@ class AdminAPI:
             raise ForbiddenError("Self-approval is not permitted.")
         if draft["status"] != "preview_requested":
             raise ConflictError("A preview must be requested before content approval.")
+        expected_revision = _payload_revision(payload, draft)
         now = utc_timestamp(self.config.clock)
         approved_revision = int(draft.get("revision", 1)) + 1
         approved_hash = public_payload_sha256(draft)
@@ -677,12 +808,13 @@ class AdminAPI:
                 "status": "approved",
                 "approval_status": "approved",
                 "approved_by": identity.email,
+                "approved_by_role": identity.role,
                 "approved_at": now,
                 "approved_revision": approved_revision,
                 "approved_content_sha256": approved_hash,
                 "updated_at": now,
             },
-            expected_revision=draft.get("revision"),
+            expected_revision=expected_revision,
         )
         if self.github is not None:
             result = self.github.create_draft_pr(updated)
@@ -707,7 +839,12 @@ class AdminAPI:
             raise ForbiddenError("Self-review is not permitted.")
         if draft["status"] not in {"preview_requested", "approved"}:
             raise ConflictError("This draft is not in a reviewable state.")
-        reason = _optional_string(payload.get("reason"), "reason", maximum=500)
+        expected_revision = _payload_revision(payload, draft)
+        reason = _optional_string(
+            payload.get("reason") or payload.get("note") or payload.get("review_note"),
+            "reason",
+            maximum=500,
+        )
         now = utc_timestamp(self.config.clock)
         updated = self.drafts.update(
             draft_id,
@@ -719,7 +856,7 @@ class AdminAPI:
                 "rejection_reason": reason,
                 "updated_at": now,
             },
-            expected_revision=draft.get("revision"),
+            expected_revision=expected_revision,
         )
         self._record(identity, "content_rejected", draft_id, draft.get("commit_sha"), {})
         return Response(200, {"draft": updated})
@@ -793,7 +930,18 @@ class AdminAPI:
     def _read_gallery(self, identity: Identity, event_id: str) -> Response:
         require_permission(identity, "read_gallery")
         service = self._gallery_service()
-        return Response(200, {"gallery": service.current_manifest(event_id)})
+        return Response(
+            200,
+            {
+                "gallery": service.current_manifest(event_id),
+                "source_commit_sha": self.config.source_revision,
+                "limits": {
+                    "max_file_bytes": self.config.gallery_max_file_bytes,
+                    "max_total_bytes": self.config.gallery_max_total_bytes,
+                    "max_dimension": self.config.gallery_max_dimension,
+                },
+            },
+        )
 
     def _create_gallery_replacement(self, identity: Identity, body: bytes) -> Response:
         require_permission(identity, "request_gallery_replacement")
@@ -1521,8 +1669,21 @@ class AdminAPI:
                     "data_uri": "data:" + str(item.get("mime") or "image/png") + ";base64," + base64.b64encode(data).decode("ascii"),
                 }
             )
+        publication = self.gallery_prs.get(request_id)
         html = self.templates.get_template("gallery_preview.html").render(
-            identity=identity, request=request, images=rows
+            identity=identity,
+            request=request,
+            images=rows,
+            publication=publication,
+            csrf_token=self.csrf.issue(identity),
+            source_commit_sha=self.config.source_revision,
+            can_approve=(
+                identity.role in {"content_approver", "administrator"}
+                and not _same_actor(request.get("requested_by"), identity.email)
+            ),
+            can_publish=identity.role in {"media_editor", "administrator", "developer"},
+            can_verify=identity.role in {"administrator", "developer"},
+            can_rollback=identity.role in {"administrator", "developer"},
         )
         return self._html(200, html)
 

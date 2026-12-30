@@ -88,6 +88,14 @@ markers such as `CF_PAGES` exist.
 | `POST` | `/admin/cleanup/{id}/approve` | `approve_cleanup`, independent administrator |
 | `POST` | `/admin/reject` | `approve_content`, independent reviewer |
 | `GET` | `/admin`, `/admin/drafts/{id}`, `/admin/preview/{id}` | Protected staff HTML |
+| `GET` | `/admin/gallery/events/{event_id}` | `read_gallery`, current gallery context |
+| `POST` | `/admin/gallery/replacements` | `request_gallery_replacement` |
+| `GET` | `/admin/gallery/replacements/{id}/preview` | Private gallery preview and workflow controls |
+| `POST` | `/admin/gallery/replacements/{id}/approve` | `approve_gallery_replacement`, independent approver |
+| `POST` | `/admin/gallery/replacements/{id}/publish` | `publish_gallery`, prepared reviewed draft PR |
+| `POST` | `/admin/gallery/replacements/{id}/verify-publication` | `rollback_gallery`, deployment verification |
+| `GET` | `/admin/gallery/publications`, `/admin/gallery/publications/{id}` | `read_gallery`, durable publication state |
+| `POST` | `/admin/gallery/rollback` | `rollback_gallery` |
 
 Every mutating request requires `X-CSRF-Token` issued by `/admin/session`.
 Actor, role, timestamps, source revision, and approval metadata always come from
@@ -101,3 +109,10 @@ payload returns `409` with `request_id was already used with a different payload
 Different actors using the same request ID stay isolated. Legacy SQLite databases
 are backed up to `<db>.pre-scoped-idempotency.<timestamp>.bak` before an atomic
 migration that backfills the scoped columns and verifies integrity and row counts.
+
+
+Canonical event, programme, and recording drafts use the protected forms at
+`/admin` and are approved into reviewed draft PRs against `main`. Submission,
+preview, approval, and rejection accept `expected_revision`; stale writes return
+`409` so the reviewer can reload. Legacy non-canonical drafts keep the existing
+draft-PR path.

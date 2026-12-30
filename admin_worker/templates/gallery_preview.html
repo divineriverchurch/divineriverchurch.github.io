@@ -3,31 +3,249 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
   <title>Private Gallery Preview</title>
   <style>
-    body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: #F8FAFF; color: #171A33; }
+    :root { --p: #2E2B7A; --s: #F8FAFF; --b: rgba(46,43,122,.22); --t: #171A33; --m: #555B7A; --d: #9F1C1C; }
+    @media (prefers-color-scheme: dark) { :root { --p: #9FB2FF; --s: #152244; --b: rgba(129,156,255,.24); --t: #EEF2FF; --m: #B9C3E6; --d: #FFB4B4; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: var(--s); color: var(--t); }
     main { max-width: 1000px; margin: 0 auto; padding: 1rem; }
+    .card { border: 1px solid var(--b); border-radius: .8rem; padding: 1rem; margin: 1rem 0; }
+    h1, h2 { line-height: 1.2; }
     .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-    figure { margin: 0; border: 1px solid rgba(46,43,122,.22); border-radius: .8rem; padding: .6rem; }
+    figure { margin: 0; border: 1px solid var(--b); border-radius: .8rem; padding: .6rem; }
     img { width: 100%; height: auto; border-radius: .5rem; }
-    figcaption { margin-top: .4rem; }
-    @media (max-width: 1023px) { main { padding: .75rem; } .grid { grid-template-columns: 1fr; } }
+    figcaption { margin-top: .4rem; overflow-wrap: anywhere; }
+    .meta { overflow-wrap: anywhere; }
+    .muted { color: var(--m); }
+    .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .75rem; }
+    button { font: inherit; min-height: 44px; padding: .6rem 1rem; border: 0; border-radius: .5rem; background: var(--p); color: #fff; font-weight: 800; cursor: pointer; }
+    button.secondary { background: transparent; color: var(--p); border: 1px solid var(--b); }
+    button:disabled { opacity: .65; cursor: wait; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--p); outline-offset: 2px; }
+    label { display: block; font-weight: 700; margin: .6rem 0 .2rem; }
+    label.check { display: flex; gap: .55rem; align-items: flex-start; font-weight: 600; }
+    label.check input { width: 1.2rem; height: 1.2rem; margin-top: .15rem; flex: 0 0 auto; }
+    select { font: inherit; width: 100%; min-height: 44px; padding: .45rem; border-radius: .5rem; border: 1px solid var(--b); background: var(--s); color: var(--t); }
+    .status { min-height: 1.5rem; margin-top: .75rem; overflow-wrap: anywhere; }
+    .status.error, .failed { color: var(--d); font-weight: 800; }
+    .badge { display: inline-block; border: 1px solid var(--b); border-radius: 999px; padding: .1rem .55rem; font-weight: 700; }
+    @media (max-width: 1023px) {
+      main { padding: .75rem; }
+      .grid { grid-template-columns: 1fr; }
+      .actions { flex-direction: column; }
+      button { width: 100%; }
+    }
   </style>
 </head>
 <body>
 <main>
   <p><a href="/admin">Back to dashboard</a></p>
   <h1>Private gallery preview</h1>
-  <p>Request <strong>{{ request.id }}</strong> · event <strong>{{ request.event_id }}</strong> · status <strong>{{ request.status }}</strong></p>
+  <p class="meta">Request <strong>{{ request.id }}</strong> · event <strong>{{ request.event_id }}</strong> · status <strong>{{ request.status }}</strong> · source commit <strong>{{ source_commit_sha }}</strong></p>
   <p>Approved by: {{ request.approved_by or "pending" }}</p>
-  <div class="grid">
-    {% for image in images %}
-    <figure>
-      <img src="{{ image.data_uri }}" alt="{{ image.alt }}">
-      <figcaption>{{ image.alt }} · {{ image.layout or "portrait" }}</figcaption>
-    </figure>
-    {% endfor %}
-  </div>
+  <p class="meta">
+    Publication:
+    <span class="badge" id="publication-status" data-status="{{ (publication or {}).get('publication_status') or (publication or {}).get('status') or 'not_started' }}">
+      {{ (publication or {}).get('publication_status') or (publication or {}).get('status') or "not started" }}
+    </span>
+  </p>
+  <p class="muted" id="publication-note">Staged images are private. They are never shown as live on the website until review, merge and deployment verification complete.</p>
+  <p id="publication-pr">{% if publication and publication.pr_url %}<a href="{{ publication.pr_url }}" rel="noopener noreferrer">Open draft PR #{{ publication.pr_number }}</a>{% endif %}</p>
+  <p class="failed" id="publication-error">{% if publication and (publication.publication_status or publication.status) == "failed" %}PR failed{% endif %}</p>
+
+  {% if can_approve %}
+  <section class="card" aria-labelledby="gallery-approve">
+    <h2 id="gallery-approve">Independent approval</h2>
+    <p>Approve this staged gallery replacement against its exact manifest. You cannot approve your own gallery request.</p>
+    <div class="actions">
+      <button type="button" data-action="approve">Approve gallery replacement</button>
+    </div>
+    <p class="status" role="status" aria-live="polite"></p>
+  </section>
+  {% endif %}
+
+  {% if can_publish %}
+  <section class="card" aria-labelledby="gallery-publish">
+    <h2 id="gallery-publish">Prepare reviewed publication</h2>
+    <p>This prepares a reviewed draft PR for the approved public update. It does not merge or publish anything automatically.</p>
+    <div class="actions">
+      <button type="button" data-action="publish">Prepare draft PR</button>
+    </div>
+    <p class="status" role="status" aria-live="polite"></p>
+  </section>
+  {% endif %}
+
+  {% if can_verify and publication %}
+  <section class="card" aria-labelledby="gallery-verify">
+    <h2 id="gallery-verify">Deployment verification</h2>
+    <p>Record merge and passing CI only after a reviewer merged the exact draft PR commit. No hash needs to be typed.</p>
+    <p class="muted">Tracked PR commit: <strong id="tracked-commit">{{ publication.commit_sha or "not available" }}</strong></p>
+    <label class="check" for="verify-merged"><input id="verify-merged" type="checkbox"> The draft PR was reviewed and merged</label>
+    <label for="verify-ci">CI status</label>
+    <select id="verify-ci">
+      <option value="passed">Passed</option>
+      <option value="failed">Failed</option>
+      <option value="pending">Pending</option>
+    </select>
+    <label class="check" for="verify-deployed"><input id="verify-deployed" type="checkbox"> Deployment to the built site is verified for this manifest</label>
+    <div class="actions">
+      <button type="button" data-action="verify">Record deployment verification</button>
+    </div>
+    <p class="status" role="status" aria-live="polite"></p>
+  </section>
+  {% endif %}
+
+  {% if can_rollback %}
+  <section class="card" aria-labelledby="gallery-rollback">
+    <h2 id="gallery-rollback">Rollback</h2>
+    <p>Rollback restores the previous verified gallery version. Use only when the active version is incorrect.</p>
+    <div class="actions">
+      <button type="button" class="secondary" data-action="rollback">Roll back active gallery</button>
+    </div>
+    <p class="status" role="status" aria-live="polite"></p>
+  </section>
+  {% endif %}
+
+  <section class="card" aria-labelledby="gallery-images">
+    <h2 id="gallery-images">Staged images</h2>
+    <div class="grid">
+      {% for image in images %}
+      <figure>
+        <img src="{{ image.data_uri }}" alt="{{ image.alt }}">
+        <figcaption>{{ image.alt }} · {{ image.layout or "portrait" }}</figcaption>
+      </figure>
+      {% endfor %}
+    </div>
+  </section>
 </main>
+<script>
+(() => {
+  const csrf = document.querySelector('meta[name="csrf-token"]').content;
+  const requestId = {{ request.id | tojson }};
+  const eventId = {{ request.event_id | tojson }};
+  const publication = {{ (publication or {}) | tojson }};
+  const statusLabels = {
+    staged: "Staged images",
+    approved: "Approved replacement",
+    pr_pending: "Preparing draft PR",
+    pr_created: "Draft PR created — awaiting review and deployment",
+    pr_merged: "PR merged — deployment not yet verified",
+    failed: "PR failed",
+    stale: "Stale — refresh event details",
+    deployment_verified: "Deployment verified",
+    public_update_not_prepared: "Public update not prepared",
+    pr_not_configured: "Local update staged; PR not configured"
+  };
+  const renderStatus = (code) => {
+    const badge = document.getElementById("publication-status");
+    if (badge && code) {
+      badge.dataset.status = code;
+      badge.textContent = statusLabels[code] || code;
+      badge.classList.toggle("failed", code === "failed" || code === "stale");
+    }
+    const error = document.getElementById("publication-error");
+    if (error) error.textContent = (code === "failed") ? "PR failed" : "";
+  };
+  const requestJson = async (endpoint, payload) => {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf, "Accept": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    let result = {};
+    try { result = await response.json(); } catch (error) { result = {}; }
+    return { response, result };
+  };
+  const prTarget = document.getElementById("publication-pr");
+  const showPr = (record) => {
+    if (!prTarget || !record) return;
+    if (record.pr_url) {
+      prTarget.replaceChildren();
+      const link = document.createElement("a");
+      link.href = record.pr_url;
+      link.rel = "noopener noreferrer";
+      link.textContent = `Open draft PR #${record.pr_number}`;
+      prTarget.append(link);
+    }
+  };
+  document.querySelectorAll("[data-action]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const status = button.closest(".card").querySelector(".status");
+      const action = button.dataset.action;
+      let endpoint = "";
+      let payload = { event_id: eventId };
+      if (action === "approve") endpoint = `/admin/gallery/replacements/${encodeURIComponent(requestId)}/approve`;
+      if (action === "publish") endpoint = `/admin/gallery/replacements/${encodeURIComponent(requestId)}/publish`;
+      if (action === "verify") {
+        endpoint = `/admin/gallery/replacements/${encodeURIComponent(requestId)}/verify-publication`;
+        payload = {
+          event_id: eventId,
+          commit_sha: publication.commit_sha || "",
+          pr_merged: document.getElementById("verify-merged")?.checked === true,
+          ci_status: document.getElementById("verify-ci")?.value || "",
+          deployment_verified: document.getElementById("verify-deployed")?.checked === true
+        };
+      }
+      if (action === "rollback") {
+        endpoint = "/admin/gallery/rollback";
+        payload = { event_id: eventId };
+        if (publication.rollback_version) payload.target_version = publication.rollback_version;
+      }
+      button.disabled = true;
+      status.classList.remove("error");
+      status.textContent = action === "approve" ? "Approving gallery replacement..." : (action === "publish" ? "Preparing reviewed draft PR..." : (action === "verify" ? "Recording verification..." : "Rolling back..."));
+      try {
+        const { response, result } = await requestJson(endpoint, payload);
+        if (!response.ok) {
+          status.textContent = result.error?.message || "Request failed.";
+          status.classList.add("error");
+          return;
+        }
+        if (action === "verify") {
+          const record = result.publication || {};
+          renderStatus(result.publication_status || record.publication_status);
+          if (result.publication_status === "deployment_verified") {
+            status.textContent = "Deployment verified.";
+          } else if (result.publication_status === "pr_merged") {
+            status.textContent = "PR merged recorded. Deployment is not yet verified.";
+          } else {
+            status.textContent = "Verification state updated.";
+          }
+        } else if (action === "publish") {
+          const record = result.approved_public_update || {};
+          Object.assign(publication, record);
+          const code = result.publication_status || record.publication_status || record.status;
+          renderStatus(code);
+          showPr(record);
+          const tracked = document.getElementById("tracked-commit");
+          if (tracked && record.commit_sha) tracked.textContent = record.commit_sha;
+          if (code === "pr_created" || code === "pr_merged") {
+            status.textContent = "Draft PR created — awaiting review and deployment. Nothing is live yet.";
+          } else if (code === "failed" || code === "stale") {
+            status.textContent = code === "failed" ? "PR failed. Nothing is live." : "Source changed. Refresh event details and retry.";
+            status.classList.add("error");
+          } else {
+            status.textContent = "Publication state updated.";
+          }
+        } else if (action === "approve") {
+          const replacement = result.replacement || {};
+          if (replacement.status) renderStatus(replacement.status);
+          status.textContent = `Approved replacement recorded (${replacement.status || "approved"}).`;
+        } else {
+          const rollback = result.rollback || {};
+          status.textContent = `Rolled back to version ${rollback.version || "previous"}.`;
+        }
+      } catch (error) {
+        status.textContent = "Request failed.";
+        status.classList.add("error");
+      } finally {
+        button.disabled = false;
+      }
+    });
+  });
+})();
+</script>
 </body>
 </html>

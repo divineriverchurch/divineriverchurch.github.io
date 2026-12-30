@@ -1050,3 +1050,109 @@ def test_task3_isolated_apply_build_and_rollback_rehearsal(tmp_path):
         assert relative in restored_html
         assert (site / "dist" / relative).read_bytes() == original
     assert (site / "dist" / poster_rel).read_bytes() == poster_bytes
+
+
+def _canonical_draft(target_type: str, target_id: str, details: dict, *, draft_id: str = "canon1", title: str = "Approved canonical change") -> dict:
+    from admin_worker.github_app import public_payload_sha256
+
+    draft = {
+        "id": draft_id,
+        "target_type": target_type,
+        "target_id": target_id,
+        target_type + "_id": target_id,
+        "event_id": target_id,
+        "title": title,
+        "change_type": "content",
+        "details": details,
+        "video_links": [],
+        "media_requests": [],
+        "created_by": "editor@example.test",
+        "approved_by": "approver@example.test",
+        "approval_status": "approved",
+        "approved_revision": 2,
+        "revision": 2,
+        "source_revision": "base-sha",
+    }
+    draft["approved_content_sha256"] = public_payload_sha256(draft)
+    return draft
+
+
+def test_Correction4_canonical_adapter_updates_event_programme_and_recording_against_main():
+    events_raw = (PROJECT_ROOT / "src/data/events.json").read_bytes()
+    programmes_raw = (PROJECT_ROOT / "src/data/programmes.json").read_bytes()
+    videos_raw = (PROJECT_ROOT / "src/data/event_videos.json").read_bytes()
+    events = json.loads(events_raw)
+    programmes = json.loads(programmes_raw)
+    event_id = events["events"][0]["id"]
+    programme_id = programmes["programmes"][0]["id"]
+
+    transport = StrictGalleryTransport(base_sha="base-sha")
+    for path, data in {
+        "src/data/events.json": events_raw,
+        "src/data/programmes.json": programmes_raw,
+        "src/data/event_videos.json": videos_raw,
+    }.items():
+        transport.set_base_file(path, data)
+    adapter = _adapter(transport, base_branch="joels-branch")
+
+    event_result = adapter.create_draft_pr(
+        _canonical_draft(
+            "event",
+            event_id,
+            {"summary": "Canonical updated event summary", "venue": "Main Sanctuary"},
+            draft_id="canonevent1",
+        )
+    )
+    assert event_result.pr_number == 1
+    assert transport.pull_payloads[-1]["base"] == "main"
+    assert transport.pull_payloads[-1]["draft"] is True
+    branch = event_result.branch
+    updated_events = json.loads(transport.branch_contents[branch]["src/data/events.json"])
+    assert updated_events["events"][0]["summary"] == "Canonical updated event summary"
+    assert updated_events["events"][0]["venue"] == "Main Sanctuary"
+    assert json.loads(transport.branch_contents[branch]["src/data/programmes.json"]) == programmes
+
+    programme_result = adapter.create_draft_pr(
+        _canonical_draft(
+            "programme",
+            programme_id,
+            {"name": "Canonical programme name", "description": "Updated programme description"},
+            draft_id="canonprog1",
+            title="Canonical programme name",
+        )
+    )
+    updated_programmes = json.loads(transport.branch_contents[programme_result.branch]["src/data/programmes.json"])
+    assert updated_programmes["programmes"][0]["name"] == "Canonical programme name"
+    assert updated_programmes["programmes"][0]["description"] == "Updated programme description"
+
+    recording_result = adapter.create_draft_pr(
+        _canonical_draft(
+            "recording",
+            event_id,
+            {"title": "Sunday evening recording", "url": "https://youtu.be/dQw4w9WgXcQ"},
+            draft_id="canonrec1",
+            title="Sunday evening recording",
+        )
+    )
+    updated_videos = json.loads(transport.branch_contents[recording_result.branch]["src/data/event_videos.json"])
+    assert updated_videos["videos"][0]["event_id"] == event_id
+    assert updated_videos["videos"][0]["url"] == "https://youtu.be/dQw4w9WgXcQ"
+    assert updated_videos["videos"][0]["title"] == "Sunday evening recording"
+
+
+def test_Correction4_canonical_adapter_resumes_and_reuses_existing_draft_pr():
+    events_raw = (PROJECT_ROOT / "src/data/events.json").read_bytes()
+    transport = StrictGalleryTransport(base_sha="base-sha")
+    transport.set_base_file("src/data/events.json", events_raw)
+    transport.set_base_file("src/data/programmes.json", (PROJECT_ROOT / "src/data/programmes.json").read_bytes())
+    transport.set_base_file("src/data/event_videos.json", (PROJECT_ROOT / "src/data/event_videos.json").read_bytes())
+    adapter = _adapter(transport)
+    event_id = json.loads(events_raw)["events"][0]["id"]
+    draft = _canonical_draft("event", event_id, {"summary": "Resume summary"}, draft_id="canonresume1")
+
+    first = adapter.create_draft_pr(draft)
+    again = adapter.create_draft_pr(draft)
+    assert again.pr_number == first.pr_number
+    assert again.resumed is True
+    assert len(transport.pull_payloads) == 1
+    assert len([item for item in transport.puts if item["path"] == "src/data/events.json"]) == 1

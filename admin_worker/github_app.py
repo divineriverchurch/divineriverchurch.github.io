@@ -18,7 +18,18 @@ EMAIL_PATTERN = re.compile(
 )
 PROTECTED_BRANCHES = frozenset({"main", "master"})
 PUBLIC_FIELDS = frozenset(
-    {"event_id", "title", "change_type", "details", "video_links", "media_requests"}
+    {
+        "target_type",
+        "event_id",
+        "programme_id",
+        "recording_id",
+        "target_id",
+        "title",
+        "change_type",
+        "details",
+        "video_links",
+        "media_requests",
+    }
 )
 PRIVATE_FIELD_NAMES = frozenset(
     {
@@ -630,10 +641,367 @@ class GitHubAppAdapter:
             resumed=branch_existed,
         )
 
-    def create_draft_pr(self, draft: Mapping[str, Any]) -> GitHubPR:
+    def _find_canonical_pr(
+        self,
+        headers: Mapping[str, str],
+        *,
+        branch: str,
+        base_ref: str,
+    ) -> dict[str, Any] | None:
+        owner = self.repository.split("/", 1)[0]
+        query = urllib.parse.urlencode({"head": f"{owner}:{branch}", "state": "all"})
+        status, body = self.transport.request(
+            "GET",
+            f"{self.api_base}/repos/{self.repository}/pulls?{query}",
+            headers,
+        )
+        if status == 404:
+            return None
+        if status != 200 or not isinstance(body, list):
+            raise GitHubAppError(
+                "Unable to inspect existing approved content pull requests.",
+                code="pull_lookup_failed",
+                step="pull_request",
+            )
+        matches = []
+        for item in body:
+            if not isinstance(item, dict):
+                raise GitHubAppError(
+                    "GitHub returned invalid pull request data.",
+                    code="pull_lookup_failed",
+                    step="pull_request",
+                )
+            head = item.get("head")
+            head_ref = head.get("ref") if isinstance(head, dict) else None
+            if head_ref != branch:
+                continue
+            base = item.get("base")
+            base_ref_value = base.get("ref") if isinstance(base, dict) else None
+            if base_ref_value != base_ref:
+                raise GitHubAppError(
+                    "An existing pull request for this update targets the wrong base branch.",
+                    code="publication_conflict",
+                    retryable=False,
+                    step="pull_request",
+                )
+            matches.append(item)
+        if len(matches) > 1:
+            raise GitHubAppError(
+                "Multiple pull requests exist for this update branch; manual recovery is required.",
+                code="publication_conflict",
+                retryable=False,
+                step="pull_request",
+            )
+        return matches[0] if matches else None
+
+    def _create_canonical_draft_pr(
+        self,
+        draft: Mapping[str, Any],
+        target_type: str,
+    ) -> GitHubPR:
+        from .canonical_updates import (
+            TARGET_PATHS,
+            CanonicalUpdateError,
+            build_canonical_update,
+        )
+
         draft_id = str(draft["id"])
         branch = f"approved-update/{draft_id}"
-        base_ref = self.base_branch
+        base_ref = "main"
+        if branch.strip().lower() in PROTECTED_BRANCHES:
+            raise GitHubAppError(
+                "The pull request head must be a dedicated non-default branch.",
+                code="invalid_payload",
+                retryable=False,
+            )
+        headers = self._headers()
+        status, body = self.transport.request(
+            "GET",
+            f"{self.api_base}/repos/{self.repository}/git/ref/heads/{base_ref}",
+            headers,
+        )
+        base_sha = body.get("object", {}).get("sha") if isinstance(body, dict) else None
+        if status != 200 or not isinstance(base_sha, str) or not base_sha:
+            raise GitHubAppError(
+                "Unable to resolve the main branch.",
+                code="base_ref_unavailable",
+                step="base_ref",
+            )
+        message = f"Approved content update {draft_id}"
+        allowed_paths = {TARGET_PATHS[target_type]}
+        if target_type == "recording":
+            allowed_paths.add(TARGET_PATHS["event"])
+        status, body = self.transport.request(
+            "GET",
+            f"{self.api_base}/repos/{self.repository}/git/ref/heads/{branch}",
+            headers,
+        )
+        branch_existed = False
+        if status == 404:
+            create_status, _ = self.transport.request(
+                "POST",
+                f"{self.api_base}/repos/{self.repository}/git/refs",
+                headers,
+                {"ref": f"refs/heads/{branch}", "sha": base_sha},
+            )
+            if create_status not in {200, 201}:
+                raise GitHubAppError(
+                    "Unable to create the approved update branch.",
+                    code="branch_create_failed",
+                    step="branch",
+                )
+        elif status == 200:
+            branch_existed = True
+            head_sha = body.get("object", {}).get("sha") if isinstance(body, dict) else None
+            if not isinstance(head_sha, str) or not head_sha:
+                raise GitHubAppError(
+                    "Unable to inspect the approved update branch.",
+                    code="branch_lookup_failed",
+                    step="branch",
+                )
+            if head_sha != base_sha:
+                compare_ref = urllib.parse.quote(branch, safe="")
+                compare_status, compare_body = self.transport.request(
+                    "GET",
+                    f"{self.api_base}/repos/{self.repository}/compare/{base_sha}...{compare_ref}",
+                    headers,
+                )
+                if compare_status != 200:
+                    raise GitHubAppError(
+                        "Unable to verify the approved update branch history.",
+                        code="branch_lookup_failed",
+                        step="branch",
+                    )
+                self._validate_existing_branch(
+                    compare_body,
+                    expected_message=message,
+                    allowed_paths=allowed_paths,
+                )
+        else:
+            raise GitHubAppError(
+                "Unable to inspect the approved update branch.",
+                code="branch_lookup_failed",
+                step="branch",
+            )
+
+        source_paths = [TARGET_PATHS[target_type]]
+        if target_type == "recording":
+            source_paths.append(TARGET_PATHS["event"])
+        source_files: dict[str, bytes] = {}
+        base_blobs: dict[str, str] = {}
+        for path in source_paths:
+            base_status, base_blob_sha, base_data = self._gallery_contents(
+                headers, path, base_sha, step=path
+            )
+            if base_status != 200 or base_blob_sha is None or base_data is None:
+                raise GitHubAppError(
+                    "A canonical source file is unavailable on main.",
+                    code="contents_lookup_failed",
+                    step=path,
+                )
+            source_files[path] = base_data
+            base_blobs[path] = base_blob_sha
+        try:
+            files = build_canonical_update(target_type, _public_payload(draft), source_files)
+        except CanonicalUpdateError as exc:
+            raise GitHubAppError(
+                str(exc),
+                code="invalid_payload",
+                retryable=False,
+            ) from exc
+
+        file_hashes = {
+            path: hashlib.sha256(data).hexdigest()
+            for path, data in files.items()
+        }
+        blob_shas: dict[str, str] = {}
+        uploaded_paths: list[str] = []
+        for path in sorted(files):
+            desired = files[path]
+            branch_status, branch_blob_sha, branch_data = self._gallery_contents(
+                headers, path, branch, step=path
+            )
+            if branch_status == 200:
+                assert branch_blob_sha is not None and branch_data is not None
+                blob_shas[path] = branch_blob_sha
+                if branch_data == desired:
+                    continue
+                base_status, _, base_data = self._gallery_contents(
+                    headers, path, base_sha, step=path
+                )
+                if base_status == 200 and base_data == branch_data:
+                    put_sha = branch_blob_sha
+                else:
+                    raise GitHubAppError(
+                        "An approved content file conflicts with existing branch content; manual recovery is required.",
+                        code="publication_conflict",
+                        retryable=False,
+                        step=path,
+                    )
+            else:
+                if branch_existed:
+                    raise GitHubAppError(
+                        "The approved update branch is missing a canonical source file; manual recovery is required.",
+                        code="publication_conflict",
+                        retryable=False,
+                        step=path,
+                    )
+                put_sha = base_blobs[path]
+            put_status, put_body = self.transport.request(
+                "PUT",
+                f"{self.api_base}/repos/{self.repository}/contents/{urllib.parse.quote(path, safe='/')}",
+                headers,
+                {
+                    "message": message,
+                    "content": base64.b64encode(desired).decode("ascii"),
+                    "sha": put_sha,
+                    "branch": branch,
+                },
+            )
+            if put_status in {409, 422}:
+                raise GitHubAppError(
+                    "GitHub rejected a canonical file update because its exact blob SHA was missing or stale.",
+                    code="blob_sha_conflict",
+                    retryable=False,
+                    step=path,
+                )
+            if put_status not in {200, 201} or not isinstance(put_body, dict):
+                raise GitHubAppError(
+                    "Unable to commit an approved canonical file.",
+                    code="contents_write_failed",
+                    step=path,
+                )
+            content_meta = put_body.get("content")
+            commit_meta = put_body.get("commit")
+            new_blob_sha = content_meta.get("sha") if isinstance(content_meta, dict) else None
+            new_commit_sha = commit_meta.get("sha") if isinstance(commit_meta, dict) else None
+            if (
+                not isinstance(new_blob_sha, str)
+                or not new_blob_sha
+                or not isinstance(new_commit_sha, str)
+                or not new_commit_sha
+            ):
+                raise GitHubAppError(
+                    "GitHub did not confirm the committed canonical blob SHA.",
+                    code="contents_write_failed",
+                    step=path,
+                )
+            blob_shas[path] = new_blob_sha
+            uploaded_paths.append(path)
+
+        status, body = self.transport.request(
+            "GET",
+            f"{self.api_base}/repos/{self.repository}/git/ref/heads/{branch}",
+            headers,
+        )
+        final_commit_sha = body.get("object", {}).get("sha") if isinstance(body, dict) else None
+        if status != 200 or not isinstance(final_commit_sha, str) or not final_commit_sha:
+            raise GitHubAppError(
+                "Unable to resolve the approved update commit.",
+                code="branch_lookup_failed",
+                step="branch",
+            )
+        existing = self._find_canonical_pr(headers, branch=branch, base_ref=base_ref)
+        if existing is not None:
+            state = str(existing.get("state") or "")
+            if state == "closed":
+                raise GitHubAppError(
+                    "An existing approved content pull request was closed without merging; manual recovery is required.",
+                    code="publication_conflict",
+                    retryable=False,
+                    step="pull_request",
+                )
+            if state not in {"open", "merged"}:
+                raise GitHubAppError(
+                    "GitHub returned an invalid pull request state.",
+                    code="pull_lookup_failed",
+                    step="pull_request",
+                )
+            if state == "open" and existing.get("draft") is not True:
+                raise GitHubAppError(
+                    "The existing approved content pull request is not a draft.",
+                    code="publication_conflict",
+                    retryable=False,
+                    step="pull_request",
+                )
+            pr_number = existing.get("number")
+            pr_url = existing.get("html_url")
+            if not isinstance(pr_number, int) or not isinstance(pr_url, str):
+                raise GitHubAppError(
+                    "GitHub returned incomplete pull request metadata.",
+                    code="pull_lookup_failed",
+                    step="pull_request",
+                )
+            return GitHubPR(
+                branch=branch,
+                commit_sha=final_commit_sha,
+                pr_number=pr_number,
+                pr_url=pr_url,
+                state="merged" if state == "merged" else state,
+                draft=existing.get("draft") is True,
+                merged=state == "merged",
+                file_sha256=file_hashes,
+                blob_sha256=blob_shas,
+                uploaded_files=tuple(sorted(uploaded_paths)),
+                resumed=True,
+            )
+        file_lines = "\n".join(
+            f"- `{path}`: `{file_hashes[path]}`" for path in sorted(file_hashes)
+        )
+        status, body = self.transport.request(
+            "POST",
+            f"{self.api_base}/repos/{self.repository}/pulls",
+            headers,
+            {
+                "title": f"[Approved Content] {draft_id}",
+                "head": branch,
+                "base": base_ref,
+                "draft": True,
+                "body": (
+                    f"Independently approved canonical content update `{draft_id}`.\n\n"
+                    f"Target: `{target_type}`\n\n"
+                    f"Canonical files:\n{file_lines}\n\n"
+                    "Draft review handoff only; never auto-merged and never auto-published. "
+                    "A human reviewer must review and merge this pull request."
+                ),
+            },
+        )
+        pr_number = body.get("number") if isinstance(body, dict) else None
+        pr_url = body.get("html_url") if isinstance(body, dict) else None
+        if (
+            status not in {200, 201}
+            or not isinstance(pr_number, int)
+            or not isinstance(pr_url, str)
+            or body.get("draft") is not True
+        ):
+            raise GitHubAppError(
+                "Unable to open the approved content draft pull request.",
+                code="pull_create_failed",
+                step="pull_request",
+            )
+        return GitHubPR(
+            branch=branch,
+            commit_sha=final_commit_sha,
+            pr_number=pr_number,
+            pr_url=pr_url,
+            state="open",
+            draft=True,
+            merged=False,
+            file_sha256=file_hashes,
+            blob_sha256=blob_shas,
+            uploaded_files=tuple(sorted(uploaded_paths)),
+            resumed=branch_existed,
+        )
+
+    def create_draft_pr(self, draft: Mapping[str, Any]) -> GitHubPR:
+        try:
+            from .canonical_updates import CanonicalUpdateError, normalize_target_type
+            target_type = normalize_target_type(draft.get("target_type") or draft.get("kind"))
+        except CanonicalUpdateError as exc:
+            raise GitHubAppError(str(exc), code="invalid_payload", retryable=False) from exc
+        draft_id = str(draft["id"])
+        branch = f"approved-update/{draft_id}"
+        base_ref = "main" if target_type else self.base_branch
         if branch.strip().lower() in PROTECTED_BRANCHES or base_ref.strip().lower() == branch.strip().lower():
             raise GitHubAppError("The pull request head must be a dedicated non-default branch.")
         if (
@@ -644,6 +1012,8 @@ class GitHubAppAdapter:
             or draft.get("approved_content_sha256") != public_payload_sha256(draft)
         ):
             raise GitHubAppError("Only independently approved, current revisions may open a pull request.")
+        if target_type:
+            return self._create_canonical_draft_pr(draft, target_type)
         headers = self._headers()
 
         status, body = self.transport.request(

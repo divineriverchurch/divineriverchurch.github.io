@@ -1301,3 +1301,145 @@ def test_Final5_concurrent_scoped_idempotency_restart_and_audit_chain(tmp_path):
         cf_headers(token("editor@example.test")),
     )
     assert cross_read.status == 403
+
+
+def test_Correction4_canonical_event_draft_uses_revision_checks_and_canonical_target():
+    github = FakeGitHub()
+    api = make_api(github=github)
+    editor_csrf = session(api, "editor@example.test")
+    submitted = submit(
+        api,
+        editor_csrf,
+        target_type="event",
+        event_id="his-touch-worship-experience-2026",
+        title="Canonical event title",
+        details={"summary": "Canonical summary", "private_notes": "PRIVATE-NOTE-4"},
+        expected_revision=1,
+    )
+    assert submitted.status == 201, submitted.body
+    draft = submitted.body["draft"]
+    assert draft["target_type"] == "event"
+    assert draft["target_id"] == "his-touch-worship-experience-2026"
+    assert draft["event_id"] == "his-touch-worship-experience-2026"
+    draft_id = draft["id"]
+
+    stale_preview = api.handle(
+        "POST",
+        "/admin/preview",
+        {**cf_headers(token("editor@example.test")), "X-CSRF-Token": editor_csrf},
+        body_bytes({"draft_id": draft_id, "expected_revision": 99}),
+    )
+    assert stale_preview.status == 409
+
+    preview = api.handle(
+        "POST",
+        "/admin/preview",
+        {**cf_headers(token("editor@example.test")), "X-CSRF-Token": editor_csrf},
+        body_bytes({"draft_id": draft_id, "expected_revision": draft["revision"]}),
+    )
+    assert preview.status == 202, preview.body
+    preview_revision = preview.body["draft"]["revision"]
+
+    approver_csrf = session(api, "approver@example.test")
+    approval = api.handle(
+        "POST",
+        "/admin/approve",
+        {**cf_headers(token("approver@example.test")), "X-CSRF-Token": approver_csrf},
+        body_bytes({"draft_id": draft_id, "expected_revision": preview_revision}),
+    )
+    assert approval.status == 200, approval.body
+    assert len(github.calls) == 1
+    assert github.calls[0]["target_type"] == "event"
+    assert github.calls[0]["approved_by"] == "approver@example.test"
+
+
+def test_Correction4_gallery_preview_does_not_offer_requester_self_approval(tmp_path):
+    import struct
+    import zlib
+
+    def tiny_png() -> bytes:
+        def chunk(tag: bytes, data: bytes) -> bytes:
+            return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+        raw = b"\x00" + bytes([20, 60, 140]) * 2
+        ihdr = struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 0)
+        return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw * 2)) + chunk(b"IEND", b"")
+
+    cfg = replace(
+        config(),
+        data_dir=str(tmp_path),
+        database_path=str(tmp_path / "admin.sqlite3"),
+        audit_path=str(tmp_path / "audit.jsonl"),
+    )
+    from admin_worker.gallery_media import GalleryService, LocalGalleryStorage
+
+    event_id = "his-touch-worship-experience-2026"
+    service = GalleryService(
+        LocalGalleryStorage(tmp_path / "gallery"),
+        clock=cfg.clock,
+        max_file_bytes=5000,
+        max_total_bytes=50000,
+        max_dimension=1000,
+    )
+    seeded = service.initialize_event(
+        event_id,
+        poster_path=f"assets/images/events/{event_id}/poster.png",
+        poster_alt="Event poster",
+        poster_data=tiny_png(),
+        gallery=[
+            {
+                "path": f"assets/images/events/{event_id}/old.png",
+                "alt": "Old staged image",
+                "layout": "portrait",
+                "data": tiny_png(),
+            }
+        ],
+        source_revision=SOURCE_REVISION,
+    )
+    api = AdminAPI(
+        cfg,
+        github=FakeGitHub(),
+        audit=AuditLog(cfg.audit_path, cfg.clock),
+        gallery=service,
+        environ={},
+    )
+    manifest_hash = seeded["manifest_sha256"]
+
+    csrf = session(api, "admin@example.test")
+    created = api.handle(
+        "POST",
+        "/admin/gallery/replacements",
+        {**cf_headers(token("admin@example.test")), "X-CSRF-Token": csrf},
+        body_bytes(
+            {
+                "event_id": event_id,
+                "images": [
+                    {
+                        "path": f"assets/images/events/{event_id}/new.png",
+                        "data_base64": base64.b64encode(tiny_png()).decode("ascii"),
+                        "alt": "New staged image",
+                        "layout": "portrait",
+                    }
+                ],
+                "expected_image_count": 1,
+                "expected_manifest_hash": manifest_hash,
+                "source_commit_sha": SOURCE_REVISION,
+            }
+        ),
+    )
+    assert created.status == 201, created.body
+    request_id = created.body["replacement"]["id"]
+    own_preview = api.handle(
+        "GET",
+        f"/admin/gallery/replacements/{request_id}/preview",
+        cf_headers(token("admin@example.test")),
+    )
+    assert own_preview.status == 200, own_preview.body
+    assert 'Independent approval' not in own_preview.body["html"]
+    approver_preview = api.handle(
+        "GET",
+        f"/admin/gallery/replacements/{request_id}/preview",
+        cf_headers(token("approver@example.test")),
+    )
+    assert approver_preview.status == 200, approver_preview.body
+    assert 'Independent approval' in approver_preview.body["html"]
