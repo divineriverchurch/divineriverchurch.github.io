@@ -338,6 +338,139 @@
 
 
 <!-- =======================================================
+     Coming Up Next
+     ======================================================= -->
+
+{% if coming_up_next %}
+
+<section
+    class="section home-section home-countdown-section"
+    aria-label="Coming Up Next"
+>
+
+    <div class="container">
+
+        <article
+            class="home-countdown-card"
+            data-coming-up-next
+        >
+            <div
+                class="home-countdown-card__river"
+                aria-hidden="true"
+            >
+                <svg
+                    viewBox="0 0 240 80"
+                    fill="none"
+                    focusable="false"
+                >
+                    <path
+                        d="M2 52C30 30 48 70 76 48C104 26 124 66 152 44C180 22 202 60 238 38"
+                        stroke="currentColor"
+                        stroke-width="3"
+                        stroke-linecap="round"
+                    />
+                    <path
+                        d="M2 68C32 48 54 78 84 60C114 42 136 74 166 56C196 38 214 66 238 52"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        opacity="0.55"
+                    />
+                </svg>
+            </div>
+
+            <p class="home-countdown-card__eyebrow">
+                COMING UP NEXT
+            </p>
+
+            <div
+                class="home-countdown-card__content"
+                data-countdown-content
+                hidden
+            >
+                <h2
+                    class="home-countdown-card__name"
+                    data-countdown-name
+                ></h2>
+
+                <p
+                    class="home-countdown-card__schedule"
+                    data-countdown-schedule
+                ></p>
+
+                <p
+                    class="home-countdown-card__status"
+                    data-countdown-status
+                ></p>
+
+                <p
+                    class="home-countdown-card__venue"
+                    data-countdown-venue
+                    hidden
+                ></p>
+
+                <div class="home-countdown-card__actions">
+                    <a
+                        class="button button--primary"
+                        href="{{ coming_up_next.directionsUrl or '/contact/' }}"
+                        data-countdown-directions
+                        hidden
+                    >
+                        Get Directions
+                    </a>
+
+                    <a
+                        class="button button--secondary"
+                        href="{{ coming_up_next.programmesUrl or '/programmes/' }}"
+                    >
+                        View Programmes
+                    </a>
+                </div>
+            </div>
+
+            <div
+                class="home-countdown-card__fallback"
+                data-countdown-fallback
+            >
+                <p>
+                    See our church programmes for upcoming gatherings
+                </p>
+
+                <div class="home-countdown-card__actions">
+                    <a
+                        class="button button--primary"
+                        href="{{ coming_up_next.programmesUrl or '/programmes/' }}"
+                    >
+                        View Programmes
+                    </a>
+
+                    {% if coming_up_next.directionsUrl %}
+
+                    <a
+                        class="button button--secondary"
+                        href="{{ coming_up_next.directionsUrl }}"
+                    >
+                        Get Directions
+                    </a>
+
+                    {% endif %}
+                </div>
+            </div>
+        </article>
+
+    </div>
+
+</section>
+
+<script
+    type="application/json"
+    id="coming-up-next-data"
+>{{ coming_up_next | tojson }}</script>
+
+{% endif %}
+
+
+<!-- =======================================================
      Sermons + Live
      ======================================================= -->
 

@@ -1312,3 +1312,38 @@
     }
 
 }
+
+
+/* =========================================================
+   Coming Up Next
+   ========================================================= */
+
+@media (max-width: 760px) and (min-width: 641px) {
+    .home-countdown-card {
+        padding: var(--space-5);
+    }
+}
+
+@media (max-width: 640px) {
+    .home-countdown-card {
+        padding: var(--space-5);
+    }
+
+    .home-countdown-card__river {
+        width: 150px;
+
+        opacity: 0.12;
+    }
+}
+
+@media (max-width: 420px) {
+    .home-countdown-card__actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .home-countdown-card__actions .button {
+        width: 100%;
+        justify-content: center;
+    }
+}

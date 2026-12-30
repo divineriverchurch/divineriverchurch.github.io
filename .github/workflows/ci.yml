@@ -49,6 +49,9 @@ jobs:
       - name: Check frontend JavaScript
         run: node --check src/assets/js/main.js
 
+      - name: Run countdown Node tests
+        run: node --test tests/test_countdown.js
+
       - name: Parse workflow YAML
         run: |
           python - <<'PY'

@@ -8,6 +8,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
@@ -18,7 +19,11 @@ from scripts.event_lifecycle import (
     enrich_event_for_display,
     evaluate_event_lifecycle,
 )
-from scripts.event_sessions import SessionError, validate_event_sessions
+from scripts.event_sessions import (
+    SessionError,
+    format_session_label,
+    validate_event_sessions,
+)
 from scripts.event_videos import (
     EventVideoError,
     published_videos_by_event,
@@ -1864,6 +1869,16 @@ def validate_events(
             "no events."
         )
 
+    for event in records:
+        if (
+            "countdown_enabled" in event
+            and not isinstance(event["countdown_enabled"], bool)
+        ):
+            event_id = event.get("id", "unknown")
+            fail(
+                f"Event '{event_id}' countdown_enabled must be a boolean."
+            )
+
     report_event_lifecycle_diagnostics(records)
 
     for event in published_only(
@@ -2304,6 +2319,329 @@ def validate_all_data(
 
 
 # ============================================================
+# COMING UP NEXT PUBLIC PAYLOAD
+# ============================================================
+
+COUNTDOWN_PROGRAMME_IDS = (
+    "wednesday-overnight-prayers",
+    "last-friday-overnight-prayers",
+)
+COUNTDOWN_TIMEZONE = "Africa/Kampala"
+COUNTDOWN_ZONE = ZoneInfo(COUNTDOWN_TIMEZONE)
+COUNTDOWN_PROGRAMMES_URL = "/programmes/"
+
+
+def _countdown_safe_url(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    candidate = value.strip()
+    if candidate.startswith(("https://", "http://")):
+        return candidate
+    return None
+
+
+def _countdown_valid_hhmm(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    parts = value.split(":")
+    if len(parts) != 2:
+        return None
+    try:
+        hour, minute = (int(part) for part in parts)
+    except ValueError:
+        return None
+    if not (0 <= hour <= 23 and 0 <= minute <= 59):
+        return None
+    return f"{hour:02d}:{minute:02d}"
+
+
+def _countdown_end_day_offset(start_time: str, end_time: str) -> int:
+    return 1 if end_time <= start_time else 0
+
+
+def _countdown_exceptions(programme: dict[str, Any]) -> list[dict[str, Any]]:
+    normalized = []
+    exceptions = programme.get("exceptions") or []
+    if not isinstance(exceptions, list):
+        return normalized
+    for exception in exceptions:
+        if isinstance(exception, str):
+            normalized.append(
+                {"date": exception[:10], "cancelled": True}
+            )
+            continue
+        if not isinstance(exception, dict):
+            continue
+        date_key = (
+            exception.get("date")
+            or exception.get("occurrence_date")
+            or exception.get("start_date")
+        )
+        if not date_key and exception.get("start_at"):
+            try:
+                parsed = datetime.fromisoformat(
+                    str(exception["start_at"]).replace("Z", "+00:00")
+                )
+                date_key = parsed.astimezone(COUNTDOWN_ZONE).date().isoformat()
+            except ValueError:
+                date_key = None
+        if not date_key:
+            continue
+        entry: dict[str, Any] = {
+            "date": str(date_key)[:10],
+            "cancelled": bool(
+                exception.get("cancelled")
+                or exception.get("status") == "cancelled"
+                or exception.get("type") == "cancelled"
+            ),
+        }
+        for source, target in (
+            ("start_time", "startTime"),
+            ("end_time", "endTime"),
+            ("start_at", "startAt"),
+            ("end_at", "endAt"),
+        ):
+            value = exception.get(source)
+            if value:
+                entry[target] = str(value)
+        normalized.append(entry)
+    return normalized
+
+
+def _countdown_service_entry(
+    service: dict[str, Any],
+    directions_url: str | None,
+) -> dict[str, Any] | None:
+    service_id = service.get("id")
+    day = service.get("day")
+    start_time = _countdown_valid_hhmm(service.get("start_time"))
+    end_time = _countdown_valid_hhmm(service.get("end_time"))
+    if (
+        not isinstance(service_id, str)
+        or not isinstance(day, str)
+        or not day
+        or not start_time
+        or not end_time
+    ):
+        return None
+    name = str(service.get("name") or "Service").strip()
+    if not name.lower().startswith(day.lower() + " "):
+        name = f"{day} {name}"
+    return {
+        "kind": "service",
+        "id": service_id,
+        "name": name,
+        "venue": service.get("venue") or None,
+        "directionsUrl": directions_url,
+        "recurrence": {
+            "type": "weekly",
+            "weekday": day,
+            "startTime": start_time,
+            "endTime": end_time,
+            "endDayOffset": _countdown_end_day_offset(start_time, end_time),
+            "timezone": COUNTDOWN_TIMEZONE,
+        },
+        "exceptions": [],
+    }
+
+
+def _countdown_programme_entry(
+    programme: dict[str, Any],
+    directions_url: str | None,
+) -> dict[str, Any] | None:
+    programme_id = programme.get("id")
+    recurrence = programme.get("recurrence")
+    if not isinstance(programme_id, str) or not isinstance(recurrence, dict):
+        return None
+    recurrence_type = recurrence.get("type")
+    weekday = recurrence.get("weekday") or programme.get("day")
+    start_time = _countdown_valid_hhmm(
+        recurrence.get("start_time") or programme.get("start_time")
+    )
+    end_time = _countdown_valid_hhmm(
+        recurrence.get("end_time") or programme.get("end_time")
+    )
+    if (
+        recurrence_type not in ("weekly", "monthly_last_weekday")
+        or not isinstance(weekday, str)
+        or not weekday
+        or not start_time
+        or not end_time
+    ):
+        return None
+    timezone = (
+        recurrence.get("timezone")
+        or programme.get("timezone")
+        or COUNTDOWN_TIMEZONE
+    )
+    return {
+        "kind": "programme",
+        "id": programme_id,
+        "name": programme.get("name") or programme_id,
+        "venue": programme.get("venue") or None,
+        "directionsUrl": directions_url,
+        "recurrence": {
+            "type": recurrence_type,
+            "weekday": weekday,
+            "startTime": start_time,
+            "endTime": end_time,
+            "endDayOffset": _countdown_end_day_offset(start_time, end_time),
+            "timezone": timezone,
+        },
+        "exceptions": _countdown_exceptions(programme),
+    }
+
+
+def _countdown_event_entry(
+    event: dict[str, Any],
+    directions_url: str | None,
+) -> dict[str, Any] | None:
+    event_id = event.get("id")
+    if not isinstance(event_id, str) or not event_id:
+        return None
+    title = event.get("title") or event.get("activity") or "Church Event"
+    start_date = event.get("date")
+    end_date = event.get("end_date") or start_date
+    start_time = _countdown_valid_hhmm(event.get("start_time"))
+    end_time = _countdown_valid_hhmm(event.get("end_time"))
+    sessions_payload = []
+    raw_sessions = event.get("sessions")
+    if isinstance(raw_sessions, list) and raw_sessions:
+        normalized_sessions = []
+        for raw_session in raw_sessions:
+            if not isinstance(raw_session, dict):
+                return None
+            try:
+                start_at = datetime.fromisoformat(
+                    str(raw_session["start_at"]).replace("Z", "+00:00")
+                )
+                end_at = datetime.fromisoformat(
+                    str(raw_session["end_at"]).replace("Z", "+00:00")
+                )
+            except (KeyError, ValueError):
+                return None
+            if start_at.tzinfo is None or end_at.tzinfo is None:
+                return None
+            normalized_sessions.append(
+                {
+                    "session_id": str(raw_session.get("session_id") or ""),
+                    "programme_day_id": str(
+                        raw_session.get("programme_day_id") or ""
+                    ),
+                    "start_at": start_at,
+                    "end_at": end_at,
+                }
+            )
+        normalized_sessions.sort(
+            key=lambda item: (
+                item["start_at"],
+                item["end_at"],
+                item["session_id"],
+            )
+        )
+        day_ids: list[str] = []
+        for session in normalized_sessions:
+            day_id = session["programme_day_id"]
+            if day_id not in day_ids:
+                day_ids.append(day_id)
+        day_numbers = {
+            day_id: index + 1 for index, day_id in enumerate(day_ids)
+        }
+        for session in normalized_sessions:
+            sessions_payload.append(
+                {
+                    "sessionId": session["session_id"],
+                    "programmeDayId": session["programme_day_id"],
+                    "startAt": session["start_at"].isoformat(),
+                    "endAt": session["end_at"].isoformat(),
+                    "label": format_session_label(
+                        {
+                            "start_at": session["start_at"],
+                            "end_at": session["end_at"],
+                        }
+                    ),
+                    "dayLabel": (
+                        f"Day {day_numbers[session['programme_day_id']]} "
+                        f"of {len(day_ids)}"
+                    ),
+                }
+            )
+    if not isinstance(start_date, str) or not start_date:
+        return None
+    return {
+        "kind": "event",
+        "id": event_id,
+        "name": title,
+        "venue": event.get("venue_short") or event.get("venue") or None,
+        "directionsUrl": directions_url,
+        "url": f"/events/#{event_id}",
+        "startDate": start_date,
+        "endDate": end_date if isinstance(end_date, str) else start_date,
+        "startTime": start_time,
+        "endTime": end_time,
+        "hasConfirmedTime": bool(start_time),
+        "sessions": sessions_payload,
+    }
+
+
+def build_countdown_payload(
+    site_data: dict[str, Any],
+    service_times: list[dict[str, Any]],
+    programmes: list[dict[str, Any]],
+    upcoming_events: list[dict[str, Any]],
+    ongoing_events: list[dict[str, Any]],
+) -> dict[str, Any]:
+    location = site_data.get("location") or {}
+    directions_url = _countdown_safe_url(
+        location.get("directions_url")
+        or location.get("google_maps_url")
+    )
+    gatherings: list[dict[str, Any]] = []
+
+    for service in service_times:
+        if service.get("day") != "Sunday":
+            continue
+        entry = _countdown_service_entry(service, directions_url)
+        if entry:
+            gatherings.append(entry)
+
+    allowed_programme_ids = set(COUNTDOWN_PROGRAMME_IDS)
+    for programme in programmes:
+        if programme.get("id") not in allowed_programme_ids:
+            continue
+        entry = _countdown_programme_entry(programme, directions_url)
+        if entry:
+            gatherings.append(entry)
+
+    seen_event_ids: set[str] = set()
+    for event in [*upcoming_events, *ongoing_events]:
+        event_id = event.get("id")
+        if (
+            not isinstance(event_id, str)
+            or event_id in seen_event_ids
+            or event.get("published") is not True
+            or event.get("countdown_enabled") is not True
+        ):
+            continue
+        event_directions = (
+            directions_url
+            if event.get("use_site_directions") is True
+            else None
+        )
+        entry = _countdown_event_entry(event, event_directions)
+        if entry:
+            seen_event_ids.add(event_id)
+            gatherings.append(entry)
+
+    return {
+        "timezone": COUNTDOWN_TIMEZONE,
+        "programmesUrl": COUNTDOWN_PROGRAMMES_URL,
+        "directionsUrl": directions_url,
+        "gatherings": gatherings,
+    }
+
+
+# ============================================================
 # PREPARE TEMPLATE DATA
 # ============================================================
 
@@ -2713,6 +3051,14 @@ def prepare_context(
     # Shared template context
     # --------------------------------------------------------
 
+    coming_up_next = build_countdown_payload(
+        site_data,
+        service_times,
+        programmes,
+        event_collections["upcoming"],
+        event_collections["ongoing"],
+    )
+
     return {
         # Global site information
         "site": site_data.get(
@@ -2759,6 +3105,7 @@ def prepare_context(
         "events": events,
         "upcoming_events": event_collections["upcoming"],
         "ongoing_events": event_collections["ongoing"],
+        "coming_up_next": coming_up_next,
         "previous_events": event_collections["previous"],
         "archived_events": event_collections["archived"],
         "event_policy": event_policy,

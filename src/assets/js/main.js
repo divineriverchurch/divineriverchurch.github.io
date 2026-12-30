@@ -207,11 +207,740 @@ function millisecondsUntilNextMidnight(now, timeZone = KAMPALA_TIME_ZONE) {
 }
 
 
+const KAMPALA_OFFSET_MS = 3 * 3600 * 1000;
+const COUNTDOWN_WEEKDAYS = {
+    sunday: 0,
+    monday: 1,
+    tuesday: 2,
+    wednesday: 3,
+    thursday: 4,
+    friday: 5,
+    saturday: 6
+};
+const COUNTDOWN_WEEKDAY_NAMES = [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday"
+];
+const COUNTDOWN_MONTH_NAMES = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December"
+];
+
+
+function parseCountdownDateKey(value) {
+
+    if (typeof value !== "string") {
+        return null;
+    }
+
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+
+    if (!match) {
+        return null;
+    }
+
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const check = new Date(Date.UTC(year, month - 1, day));
+
+    if (
+        check.getUTCFullYear() !== year ||
+        check.getUTCMonth() + 1 !== month ||
+        check.getUTCDate() !== day
+    ) {
+        return null;
+    }
+
+    return { year, month, day };
+
+}
+
+
+function countdownLocalMs(parts, time, dayOffset = 0) {
+
+    const hhmm = String(time || "").split(":").map(Number);
+
+    if (hhmm.length !== 2 || hhmm.some(Number.isNaN)) {
+        return null;
+    }
+
+    return (
+        Date.UTC(
+            parts.year,
+            parts.month - 1,
+            parts.day + dayOffset,
+            hhmm[0],
+            hhmm[1]
+        ) - KAMPALA_OFFSET_MS
+    );
+
+}
+
+
+function countdownDateKeyFromMs(ms) {
+
+    const shifted = new Date(ms + KAMPALA_OFFSET_MS);
+
+    return [
+        String(shifted.getUTCFullYear()).padStart(4, "0"),
+        String(shifted.getUTCMonth() + 1).padStart(2, "0"),
+        String(shifted.getUTCDate()).padStart(2, "0")
+    ].join("-");
+
+}
+
+
+function countdownWeekdayFromParts(parts) {
+
+    return new Date(
+        Date.UTC(parts.year, parts.month - 1, parts.day)
+    ).getUTCDay();
+
+}
+
+
+function countdownWeekdayIndex(value) {
+
+    if (typeof value !== "string") {
+        return -1;
+    }
+
+    const key = value.trim().toLowerCase();
+
+    return Object.prototype.hasOwnProperty.call(COUNTDOWN_WEEKDAYS, key)
+        ? COUNTDOWN_WEEKDAYS[key]
+        : -1;
+
+}
+
+
+function formatCountdownTime(value) {
+
+    const parts = String(value || "").split(":").map(Number);
+
+    if (parts.length !== 2 || parts.some(Number.isNaN)) {
+        return "";
+    }
+
+    const hour = parts[0];
+    const minute = parts[1];
+    const suffix = hour >= 12 ? "pm" : "am";
+    const displayHour = hour % 12 === 0 ? 12 : hour % 12;
+
+    return `${displayHour}:${String(minute).padStart(2, "0")} ${suffix}`;
+
+}
+
+
+function formatCountdownDate(value) {
+
+    const parts = parseCountdownDateKey(value);
+
+    if (!parts) {
+        return "";
+    }
+
+    return (
+        `${COUNTDOWN_WEEKDAY_NAMES[countdownWeekdayFromParts(parts)]}, ` +
+        `${parts.day} ${COUNTDOWN_MONTH_NAMES[parts.month - 1]} ${parts.year}`
+    );
+
+}
+
+
+function countdownDateRangeLabel(startDate, endDate) {
+
+    const startLabel = formatCountdownDate(startDate);
+    const endLabel = formatCountdownDate(endDate);
+
+    if (endDate && endDate !== startDate && endLabel) {
+        return `${startLabel} to ${endLabel}`;
+    }
+
+    return startLabel;
+
+}
+
+
+function countdownRecurrenceScheduleLabel(recurrence) {
+
+    const weekday = String(recurrence.weekday || "");
+    const displayWeekday = weekday
+        ? weekday.charAt(0).toUpperCase() + weekday.slice(1).toLowerCase()
+        : "";
+
+    return `${displayWeekday} at ${formatCountdownTime(recurrence.startTime)}`;
+
+}
+
+
+function countdownCountdownLabel(candidate, nowMs, todayKey) {
+
+    if (
+        candidate.startMs !== null &&
+        candidate.endMs !== null &&
+        candidate.startMs <= nowMs &&
+        nowMs < candidate.endMs
+    ) {
+        return {
+            state: "active",
+            countdownLabel: "Happening now",
+            nextBoundaryMs: candidate.endMs
+        };
+    }
+
+    if (candidate.startMs !== null && candidate.startMs > nowMs) {
+        const remaining = candidate.startMs - nowMs;
+        const minutes = Math.max(1, Math.ceil(remaining / 60000));
+        const hours = Math.max(1, Math.ceil(remaining / 3600000));
+        const days = Math.max(1, Math.ceil(remaining / 86400000));
+        let label;
+
+        if (remaining >= 86400000) {
+            label = `Starts in ${days} ${days === 1 ? "day" : "days"}`;
+        } else if (remaining >= 3600000) {
+            label = `Starts in ${hours} ${hours === 1 ? "hour" : "hours"}`;
+        } else {
+            label = `Starts in ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+        }
+
+        return {
+            state: "upcoming",
+            countdownLabel: label,
+            nextBoundaryMs: candidate.startMs
+        };
+    }
+
+    const today =
+        candidate.startDate <= todayKey && todayKey <= candidate.endDate;
+
+    if (today) {
+        return {
+            state: "today",
+            countdownLabel: "Time to be confirmed · Today",
+            nextBoundaryMs: null
+        };
+    }
+
+    const startParts = parseCountdownDateKey(candidate.startDate);
+    const todayParts = parseCountdownDateKey(todayKey);
+    const days = Math.round(
+        (
+            Date.UTC(startParts.year, startParts.month - 1, startParts.day) -
+            Date.UTC(todayParts.year, todayParts.month - 1, todayParts.day)
+        ) / 86400000
+    );
+
+    return {
+        state: "upcoming",
+        countdownLabel:
+            `Time to be confirmed · In ${days} ${days === 1 ? "day" : "days"}`,
+        nextBoundaryMs: null
+    };
+
+}
+
+
+function buildCountdownCandidates(payload, now = new Date()) {
+
+    const gatherings = Array.isArray(payload && payload.gatherings)
+        ? payload.gatherings
+        : [];
+    const candidates = [];
+
+    gatherings.forEach((gathering) => {
+
+        if (!gathering || typeof gathering !== "object") {
+            return;
+        }
+
+        const kind = gathering.kind;
+        const id = gathering.id;
+
+        if (!id || !["service", "programme", "event"].includes(kind)) {
+            return;
+        }
+
+        if (kind === "event") {
+
+            const sessions = Array.isArray(gathering.sessions)
+                ? gathering.sessions
+                : [];
+
+            if (sessions.length) {
+
+                sessions.forEach((session) => {
+
+                    const startMs = Date.parse(session.startAt);
+                    const endMs = Date.parse(session.endAt);
+
+                    if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) {
+                        return;
+                    }
+
+                    const startDate = countdownDateKeyFromMs(startMs);
+                    const endDate = countdownDateKeyFromMs(endMs);
+                    const dayLabel = session.dayLabel
+                        ? `${session.dayLabel}: `
+                        : "";
+
+                    candidates.push({
+                        kind,
+                        id,
+                        gatheringId: `${kind}:${id}`,
+                        stableId: `${kind}:${id}:${session.sessionId || session.startAt}`,
+                        name: gathering.name || "Church Event",
+                        startDate,
+                        endDate,
+                        startMs,
+                        endMs,
+                        hasConfirmedTime: true,
+                        scheduleLabel: `${dayLabel}${session.label || ""}`.trim(),
+                        dayLabel: session.dayLabel || null,
+                        sessionLabel: session.label || null,
+                        venue: gathering.venue || null,
+                        directionsUrl: gathering.directionsUrl || null,
+                        url: gathering.url || null
+                    });
+
+                });
+
+                return;
+
+            }
+
+            const startParts = parseCountdownDateKey(gathering.startDate);
+            const endParts = parseCountdownDateKey(
+                gathering.endDate || gathering.startDate
+            );
+
+            if (!startParts) {
+                return;
+            }
+
+            const startTime = gathering.startTime;
+            const endTime = gathering.endTime;
+            const hasConfirmedTime = (
+                gathering.hasConfirmedTime === true &&
+                Boolean(startTime)
+            );
+            const startMs = hasConfirmedTime
+                ? countdownLocalMs(startParts, startTime)
+                : null;
+            let endMs = null;
+
+            if (hasConfirmedTime && endTime) {
+                endMs = countdownLocalMs(endParts || startParts, endTime);
+
+                if (endMs !== null && startMs !== null && endMs <= startMs) {
+                    endMs += 86400000;
+                }
+            }
+
+            const startDate = countdownDateKeyFromMs(startMs ?? (
+                Date.UTC(startParts.year, startParts.month - 1, startParts.day) -
+                KAMPALA_OFFSET_MS
+            ));
+            const endDate = endParts
+                ? countdownDateKeyFromMs(
+                    Date.UTC(endParts.year, endParts.month - 1, endParts.day) -
+                    KAMPALA_OFFSET_MS
+                )
+                : startDate;
+
+            let scheduleLabel = countdownDateRangeLabel(
+                startDate,
+                gathering.endDate || gathering.startDate
+            );
+
+            if (hasConfirmedTime) {
+                scheduleLabel = `${formatCountdownDate(startDate)} at ${formatCountdownTime(startTime)}`;
+            }
+
+            candidates.push({
+                kind,
+                id,
+                gatheringId: `${kind}:${id}`,
+                stableId: `${kind}:${id}:${startDate}`,
+                name: gathering.name || "Church Event",
+                startDate,
+                endDate: endDate || startDate,
+                startMs,
+                endMs,
+                hasConfirmedTime,
+                scheduleLabel,
+                dayLabel: null,
+                sessionLabel: null,
+                venue: gathering.venue || null,
+                directionsUrl: gathering.directionsUrl || null,
+                url: gathering.url || null
+            });
+
+            return;
+
+        }
+
+        const recurrence = gathering.recurrence;
+
+        if (!recurrence || typeof recurrence !== "object") {
+            return;
+        }
+
+        const recurrenceKind = recurrence.type;
+        const targetWeekdayIndex = countdownWeekdayIndex(recurrence.weekday);
+
+        if (
+            !["weekly", "monthly_last_weekday"].includes(recurrenceKind) ||
+            targetWeekdayIndex < 0
+        ) {
+            return;
+        }
+
+        const exceptions = new Map();
+
+        (Array.isArray(gathering.exceptions) ? gathering.exceptions : [])
+            .forEach((exception) => {
+
+                if (exception && typeof exception.date === "string") {
+                    exceptions.set(exception.date.slice(0, 10), exception);
+                }
+
+            });
+
+        const nowMs = now instanceof Date ? now.getTime() : Number(now);
+        const todayParts = parseCountdownDateKey(
+            countdownDateKeyFromMs(nowMs)
+        );
+        const baseParts = todayParts || { year: 1970, month: 1, day: 1 };
+
+        for (let offset = -2; offset <= 400; offset += 1) {
+
+            const anchor = shiftDateParts(baseParts, offset);
+            const anchorKey = datePartsKey(anchor);
+
+            if (!isOccurrenceDate(
+                anchor,
+                { recurrenceKind, targetWeekdayIndex }
+            )) {
+                continue;
+            }
+
+            const exception = exceptions.get(anchorKey);
+
+            if (exception && exception.cancelled) {
+                continue;
+            }
+
+            const startTime = (exception && exception.startTime)
+                || recurrence.startTime;
+            const endTime = (exception && exception.endTime)
+                || recurrence.endTime;
+            const explicitStart = exception && exception.startAt
+                ? Date.parse(exception.startAt)
+                : null;
+            const explicitEnd = exception && exception.endAt
+                ? Date.parse(exception.endAt)
+                : null;
+            const startMs = Number.isFinite(explicitStart)
+                ? explicitStart
+                : countdownLocalMs(anchor, startTime);
+
+            if (startMs === null || !Number.isFinite(startMs)) {
+                continue;
+            }
+
+            const endOffset = (
+                exception && (exception.endTime || exception.startTime)
+                    ? (parseHHMM(endTime) <= parseHHMM(startTime) ? 1 : 0)
+                    : Number(recurrence.endDayOffset) || 0
+            );
+            const endMs = Number.isFinite(explicitEnd)
+                ? explicitEnd
+                : countdownLocalMs(anchor, endTime, endOffset);
+
+            if (endMs === null || !Number.isFinite(endMs)) {
+                continue;
+            }
+
+            const startDate = countdownDateKeyFromMs(startMs);
+            const endDate = countdownDateKeyFromMs(endMs);
+
+            candidates.push({
+                kind,
+                id,
+                gatheringId: `${kind}:${id}`,
+                stableId: `${kind}:${id}:${anchorKey}`,
+                name: gathering.name || id,
+                startDate,
+                endDate,
+                startMs,
+                endMs,
+                hasConfirmedTime: true,
+                scheduleLabel: countdownRecurrenceScheduleLabel({
+                    weekday: recurrence.weekday,
+                    startTime
+                }),
+                dayLabel: null,
+                sessionLabel: null,
+                venue: gathering.venue || null,
+                directionsUrl: gathering.directionsUrl || null,
+                url: null
+            });
+
+        }
+
+    });
+
+    return candidates;
+
+}
+
+
+function computeCountdownStatus(candidate, now = new Date()) {
+
+    if (!candidate) {
+        return null;
+    }
+
+    const nowMs = now instanceof Date ? now.getTime() : Number(now);
+    const todayKey = countdownDateKeyFromMs(nowMs);
+    const status = countdownCountdownLabel(candidate, nowMs, todayKey);
+    const nextBoundaryMs = status.nextBoundaryMs === null
+        ? countdownLocalMs(parseCountdownDateKey(todayKey), "00:00", 1)
+        : status.nextBoundaryMs;
+
+    return {
+        ...candidate,
+        ...status,
+        nextBoundaryMs
+    };
+
+}
+
+
+function getComingUpNext(payload, now = new Date()) {
+
+    const nowMs = now instanceof Date ? now.getTime() : Number(now);
+    const todayKey = countdownDateKeyFromMs(nowMs);
+    const candidates = buildCountdownCandidates(payload, now);
+    const active = candidates
+        .filter((candidate) => (
+            candidate.startMs !== null &&
+            candidate.endMs !== null &&
+            candidate.startMs <= nowMs &&
+            nowMs < candidate.endMs
+        ))
+        .sort((left, right) => (
+            left.startMs - right.startMs ||
+            left.stableId.localeCompare(right.stableId)
+        ));
+
+    if (active.length) {
+        return computeCountdownStatus(active[0], now);
+    }
+
+    const eligible = candidates
+        .filter((candidate) => {
+
+            if (candidate.startMs !== null) {
+                return candidate.startMs > nowMs;
+            }
+
+            return candidate.endDate >= todayKey;
+
+        })
+        .map((candidate) => ({
+            candidate,
+            effectiveDate: (
+                candidate.startMs === null
+                    ? (
+                        candidate.startDate < todayKey
+                            ? todayKey
+                            : candidate.startDate
+                    )
+                    : candidate.startDate
+            )
+        }))
+        .sort((left, right) => (
+            left.effectiveDate.localeCompare(right.effectiveDate) ||
+            Number(right.candidate.hasConfirmedTime) - Number(left.candidate.hasConfirmedTime) ||
+            (left.candidate.startMs ?? 0) - (right.candidate.startMs ?? 0) ||
+            left.candidate.stableId.localeCompare(right.candidate.stableId)
+        ));
+
+    if (!eligible.length) {
+        return null;
+    }
+
+    return computeCountdownStatus(eligible[0].candidate, now);
+
+}
+
+
+function initComingUpNext() {
+
+    const card = document.querySelector("[data-coming-up-next]");
+    const dataNode = document.getElementById("coming-up-next-data");
+
+    if (!card || !dataNode) {
+        return;
+    }
+
+    const content = card.querySelector("[data-countdown-content]");
+    const fallback = card.querySelector("[data-countdown-fallback]");
+    const nameNode = card.querySelector("[data-countdown-name]");
+    const scheduleNode = card.querySelector("[data-countdown-schedule]");
+    const statusNode = card.querySelector("[data-countdown-status]");
+    const venueNode = card.querySelector("[data-countdown-venue]");
+    const directionsNode = card.querySelector("[data-countdown-directions]");
+    let payload = null;
+    let timer = null;
+
+    try {
+        payload = JSON.parse(dataNode.textContent || "{}");
+    } catch (error) {
+        payload = null;
+    }
+
+    function render() {
+
+        let next = null;
+
+        try {
+            next = payload ? getComingUpNext(payload, new Date()) : null;
+        } catch (error) {
+            next = null;
+        }
+
+        if (!next) {
+
+            if (content) {
+                content.hidden = true;
+            }
+
+            if (fallback) {
+                fallback.hidden = false;
+            }
+
+            return null;
+
+        }
+
+        if (nameNode) {
+            nameNode.textContent = next.name || "";
+        }
+
+        if (scheduleNode) {
+            scheduleNode.textContent = next.scheduleLabel || "";
+        }
+
+        if (statusNode) {
+            statusNode.textContent = next.countdownLabel || "";
+        }
+
+        if (venueNode) {
+            venueNode.textContent = next.venue || "";
+            venueNode.hidden = !next.venue;
+        }
+
+        if (directionsNode) {
+            directionsNode.hidden = !next.directionsUrl;
+
+            if (next.directionsUrl) {
+                directionsNode.href = next.directionsUrl;
+            }
+        }
+
+        if (fallback) {
+            fallback.hidden = true;
+        }
+
+        if (content) {
+            content.hidden = false;
+        }
+
+        return next;
+
+    }
+
+    function schedule() {
+
+        if (timer !== null) {
+            window.clearTimeout(timer);
+        }
+
+        const next = render();
+        let delay = 60000;
+
+        if (next && Number.isFinite(next.nextBoundaryMs)) {
+            delay = Math.min(
+                60000,
+                Math.max(250, next.nextBoundaryMs - Date.now() + 250)
+            );
+        }
+
+        timer = window.setTimeout(
+            () => {
+
+                render();
+                schedule();
+
+            },
+            Math.min(delay, MAX_TIMEOUT_MS)
+        );
+
+    }
+
+    const refresh = () => {
+
+        render();
+        schedule();
+
+    };
+
+    schedule();
+
+    document.addEventListener(
+        "visibilitychange",
+        () => {
+
+            if (!document.hidden) {
+                refresh();
+            }
+
+        }
+    );
+
+    window.addEventListener("pageshow", refresh);
+    window.addEventListener("focus", refresh);
+
+}
+
+
 const programmeVisibilityApi = {
     parseHHMM,
     getZonedParts,
     isProgrammeVisible,
-    millisecondsUntilNextMidnight
+    millisecondsUntilNextMidnight,
+    buildCountdownCandidates,
+    computeCountdownStatus,
+    getComingUpNext
 };
 
 
@@ -2232,6 +2961,9 @@ document.addEventListener("DOMContentLoaded", () => {
         );
 
     }
+
+
+    initComingUpNext();
 
 
     // ========================================================

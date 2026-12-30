@@ -1241,6 +1241,131 @@ html[data-theme="dark"] .site-footer {
 
 
 /* =========================================================
+   Coming Up Next
+   ========================================================= */
+
+.home-countdown-card {
+    position: relative;
+
+    overflow: hidden;
+
+    max-width: 900px;
+    padding: var(--space-6);
+
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+
+    background: var(--color-surface);
+}
+
+
+.home-countdown-card__river {
+    position: absolute;
+    top: var(--space-4);
+    right: var(--space-5);
+
+    width: min(240px, 42%);
+
+    color: var(--color-primary);
+
+    opacity: 0.18;
+
+    pointer-events: none;
+}
+
+
+.home-countdown-card__river svg {
+    display: block;
+
+    width: 100%;
+    height: auto;
+}
+
+
+.home-countdown-card__eyebrow {
+    position: relative;
+    z-index: 1;
+
+    margin: 0 0 var(--space-4);
+
+    color: var(--color-primary);
+
+    font-size: var(--font-size-sm);
+    font-weight: 800;
+    letter-spacing: 0.12em;
+}
+
+
+.home-countdown-card__content,
+.home-countdown-card__fallback {
+    position: relative;
+    z-index: 1;
+}
+
+
+.home-countdown-card__name {
+    margin: 0 0 var(--space-3);
+
+    font-size: clamp(var(--font-size-2xl), 4vw, var(--font-size-4xl));
+    line-height: 1.15;
+}
+
+
+.home-countdown-card__schedule {
+    margin: 0 0 var(--space-3);
+
+    color: var(--color-text-muted);
+
+    font-weight: 600;
+}
+
+
+.home-countdown-card__status {
+    margin: 0 0 var(--space-3);
+
+    color: var(--color-primary);
+
+    font-size: clamp(var(--font-size-xl), 3vw, var(--font-size-2xl));
+    font-weight: 800;
+}
+
+
+.home-countdown-card__venue {
+    margin: 0 0 var(--space-4);
+
+    color: var(--color-text-muted);
+
+    font-weight: 600;
+}
+
+
+.home-countdown-card__fallback p {
+    margin: 0 0 var(--space-5);
+
+    color: var(--color-text-muted);
+
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+}
+
+
+.home-countdown-card__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+
+    margin-top: var(--space-5);
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+    .home-countdown-card {
+        transition: none;
+    }
+}
+
+
+/* =========================================================
    Sermons + Live
    ========================================================= */
 
