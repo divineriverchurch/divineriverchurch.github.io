@@ -56,6 +56,7 @@ def multi_night_event():
         "end_date": "2027-07-12",
         "start_time": "20:00",
         "published": True,
+        "historical_approved": True,
         "editorial": "approved",
         "admin_state": "scheduled",
         "sessions": [

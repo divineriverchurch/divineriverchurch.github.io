@@ -13,6 +13,7 @@
       --color-border: rgba(46, 43, 122, 0.22);
       --color-text: #171A33;
       --color-muted: #555B7A;
+      --color-danger: #9F1C1C;
       --radius: 0.8rem;
     }
     @media (prefers-color-scheme: dark) {
@@ -23,6 +24,7 @@
         --color-border: rgba(129, 156, 255, 0.24);
         --color-text: #EEF2FF;
         --color-muted: #B9C3E6;
+        --color-danger: #FFB4B4;
       }
     }
     * { box-sizing: border-box; }
@@ -37,16 +39,28 @@
     .card a { color: var(--color-primary); }
     label { display: block; font-weight: 700; margin: 0.6rem 0 0.2rem; }
     input, select, textarea, button { font: inherit; width: 100%; padding: 0.55rem; border-radius: 0.5rem; border: 1px solid var(--color-border); }
+    textarea { min-height: 88px; }
     button { cursor: pointer; background: var(--color-primary); color: #fff; font-weight: 800; border: 0; }
     button:hover { background: var(--color-primary-hover); }
+    button.secondary { background: transparent; color: var(--color-primary); border: 1px solid var(--color-border); }
+    button:disabled { opacity: 0.65; cursor: wait; }
     button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
     .optional { font-weight: 400; color: var(--color-muted); }
-    .status { margin-top: 0.75rem; min-height: 1.5rem; }
+    .status { margin-top: 0.75rem; min-height: 1.5rem; overflow-wrap: anywhere; }
+    .status.error { color: var(--color-danger); font-weight: 700; }
+    .help { color: var(--color-muted); font-size: 0.92rem; }
+    .context { border: 1px dashed var(--color-border); border-radius: 0.5rem; padding: 0.65rem; margin-top: 0.75rem; overflow-wrap: anywhere; }
+    .badge { display: inline-block; border: 1px solid var(--color-border); border-radius: 999px; padding: 0.1rem 0.55rem; font-size: 0.88rem; }
+    .failed { color: var(--color-danger); font-weight: 800; }
     .admin-only { border-style: dashed; }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.75rem; }
+    .actions button { width: auto; }
     @media (max-width: 1023px) {
       header, main { padding: 0.75rem; }
       .grid { grid-template-columns: 1fr; }
       button, input, select, textarea { min-height: 44px; }
+      .actions { flex-direction: column; }
+      .actions button { width: 100%; }
     }
   </style>
 </head>
@@ -65,7 +79,12 @@
     {% if items %}
     <ul>
       {% for draft in items %}
-      <li><a href="/admin/drafts/{{ draft.id }}">{{ draft.title }}</a> · revision {{ draft.revision }}</li>
+      <li>
+        <a href="/admin/drafts/{{ draft.id }}">{{ draft.title }}</a>
+        · status <span>{{ draft.status }}</span>
+        · revision {{ draft.revision }}
+        {% if draft.status == "approved" and not draft.branch %}<span class="failed">PR failed</span>{% endif %}
+      </li>
       {% endfor %}
     </ul>
     {% else %}
@@ -77,14 +96,20 @@
   <div class="grid">
     <section class="card">
       <h2>Event edit</h2>
+      <p class="help">Saving creates a private draft. Approval returns a reviewed draft PR against main; nothing is published automatically.</p>
       <form data-endpoint="/admin/drafts" data-kind="event">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <label for="event-id">Event ID</label>
-        <input id="event-id" name="event_id" required>
+        <input id="event-id" name="event_id" list="event-options" required>
+        <datalist id="event-options">
+          {% for item in catalogue.events %}<option value="{{ item.id }}">{{ item.title }}</option>{% endfor %}
+        </datalist>
         <label for="event-title">Title</label>
         <input id="event-title" name="title" required>
         <label for="event-summary">Summary <span class="optional">(optional)</span></label>
         <textarea id="event-summary" name="summary"></textarea>
+        <label for="event-description">Description <span class="optional">(optional)</span></label>
+        <textarea id="event-description" name="description"></textarea>
         <label for="event-date">Date <span class="optional">(optional)</span></label>
         <input id="event-date" name="date" type="date">
         <label for="event-venue">Venue <span class="optional">(optional)</span></label>
@@ -92,41 +117,96 @@
         <label for="event-youtube">YouTube recording link <span class="optional">(optional)</span></label>
         <input id="event-youtube" name="youtube" type="url">
         <button type="submit">Submit event draft</button>
-        <p class="status" role="status"></p>
+        <p class="status" role="status" aria-live="polite"></p>
       </form>
     </section>
 
     <section class="card">
       <h2>Programme edit</h2>
+      <p class="help">Programme drafts keep recurrence, visibility and exceptions intact.</p>
       <form data-endpoint="/admin/drafts" data-kind="programme">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <label for="programme-id">Programme ID</label>
-        <input id="programme-id" name="event_id" required>
+        <input id="programme-id" name="programme_id" list="programme-options" required>
+        <datalist id="programme-options">
+          {% for item in catalogue.programmes %}<option value="{{ item.id }}">{{ item.title }}</option>{% endfor %}
+        </datalist>
         <label for="programme-name">Title</label>
         <input id="programme-name" name="title" required>
         <label for="programme-day">Day <span class="optional">(optional)</span></label>
-        <input id="programme-day" name="day">
+        <input id="programme-day" name="day" list="day-options">
+        <datalist id="day-options">
+          <option value="Monday"></option><option value="Tuesday"></option><option value="Wednesday"></option>
+          <option value="Thursday"></option><option value="Friday"></option><option value="Saturday"></option><option value="Sunday"></option>
+        </datalist>
         <label for="programme-start">Start time <span class="optional">(optional)</span></label>
         <input id="programme-start" name="start_time" type="time">
         <label for="programme-end">End time <span class="optional">(optional)</span></label>
         <input id="programme-end" name="end_time" type="time">
+        <label for="programme-display">Display time <span class="optional">(optional)</span></label>
+        <input id="programme-display" name="display_time">
         <button type="submit">Submit programme draft</button>
-        <p class="status" role="status"></p>
+        <p class="status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Recording edit</h2>
+      <p class="help">Adds or updates a recording in event_videos.json. A recording must reference an existing event.</p>
+      <form data-endpoint="/admin/drafts" data-kind="recording">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="recording-event">Event ID</label>
+        <input id="recording-event" name="event_id" list="event-options" required>
+        <label for="recording-title">Title</label>
+        <input id="recording-title" name="title" required>
+        <label for="recording-youtube">YouTube recording link</label>
+        <input id="recording-youtube" name="youtube" type="url" required>
+        <button type="submit">Submit recording draft</button>
+        <p class="status" role="status" aria-live="polite"></p>
       </form>
     </section>
 
     <section class="card">
       <h2>Gallery upload</h2>
+      <p class="help">Uploads are private staged images. Refresh event details loads the current gallery hash and source commit automatically; you never type hashes.</p>
       <form data-endpoint="/admin/gallery/replacements" data-kind="gallery">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <label for="gallery-event">Event ID</label>
-        <input id="gallery-event" name="event_id" required>
+        <input id="gallery-event" name="event_id" list="event-options" required>
+        <button type="button" class="secondary" id="refresh-gallery">Refresh event details</button>
+        <div class="context" id="gallery-context" role="status" aria-live="polite">Select an event, then refresh event details before uploading.</div>
         <label for="gallery-files">Images</label>
-        <input id="gallery-files" name="files" type="file" accept="image/*" multiple required>
+        <input id="gallery-files" name="files" type="file" accept="image/jpeg,image/png,image/webp" multiple required>
+        <p class="help">Allowed: JPEG, PNG or WebP. Maximum {{ (gallery_max_file_bytes / 1048576) | round(0) | int }} MB per image and {{ (gallery_max_total_bytes / 1048576) | round(0) | int }} MB total. The active poster is preserved.</p>
         <button type="submit">Upload private gallery replacement</button>
-        <p class="status" role="status"></p>
+        <p class="status" role="status" aria-live="polite"></p>
       </form>
     </section>
+
+    {% if gallery_publications %}
+    <section class="card" aria-labelledby="gallery-publication-list">
+      <h2 id="gallery-publication-list">Gallery publication status</h2>
+      <ul>
+        {% for item in gallery_publications %}
+        {% set ps = item.publication_status or item.status %}
+        <li>
+          <a href="/admin/gallery/replacements/{{ item.request_id }}/preview">{{ item.event_id }}</a>
+          · <span class="badge pub-status{% if ps == 'failed' %} failed{% endif %}" data-status="{{ ps }}">
+            {% if ps == "staged" %}Staged images
+            {% elif ps == "approved" %}Approved replacement
+            {% elif ps == "pr_pending" %}Preparing draft PR
+            {% elif ps == "pr_created" %}Draft PR created — awaiting review and deployment
+            {% elif ps == "pr_merged" %}PR merged — deployment not yet verified
+            {% elif ps == "failed" %}PR failed
+            {% elif ps == "stale" %}Stale — refresh event details
+            {% elif ps == "deployment_verified" %}Deployment verified
+            {% else %}{{ ps }}{% endif %}
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
 
     {% if is_admin %}
     <section class="card admin-only">
@@ -138,61 +218,203 @@
         <label for="cleanup-reason">Reason <span class="optional">(optional)</span></label>
         <input id="cleanup-reason" name="reason">
         <button type="submit">Request cleanup</button>
-        <p class="status" role="status"></p>
+        <p class="status" role="status" aria-live="polite"></p>
       </form>
     </section>
     {% endif %}
   </div>
 </main>
+<script id="catalogue" type="application/json">{{ catalogue | tojson }}</script>
 <script>
 (() => {
   const csrf = document.querySelector('meta[name="csrf-token"]').content;
+  const sourceCommit = {{ source_commit_sha | tojson }};
+  const statusLabels = {
+    staged: "Staged images",
+    approved: "Approved replacement",
+    pr_pending: "Preparing draft PR",
+    pr_created: "Draft PR created — awaiting review and deployment",
+    pr_merged: "PR merged — deployment not yet verified",
+    failed: "PR failed",
+    stale: "Stale — refresh event details",
+    deployment_verified: "Deployment verified"
+  };
   const toBase64 = (file) => new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(",", 2)[1]);
     reader.onerror = reject;
     reader.readAsDataURL(file);
   });
+  const requestJson = async (url, body) => {
+    const options = body === undefined ? { headers: { "Accept": "application/json" } } : {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf, "Accept": "application/json" },
+      body: JSON.stringify(body)
+    };
+    const response = await fetch(url, options);
+    let result = {};
+    try { result = await response.json(); } catch (error) { result = {}; }
+    return { response, result };
+  };
+  const setStatus = (element, message, isError) => {
+    element.textContent = message;
+    element.classList.toggle("error", Boolean(isError));
+  };
+  const showSavedDraft = (status, draft) => {
+    if (!draft || !draft.id) {
+      setStatus(status, "Saved.", false);
+      return;
+    }
+    status.replaceChildren();
+    const link = document.createElement("a");
+    link.href = `/admin/drafts/${encodeURIComponent(draft.id)}`;
+    link.textContent = `/admin/drafts/${draft.id}`;
+    const summary = document.createTextNode(` · status ${draft.status} · revision ${draft.revision} `);
+    status.append("Saved.", summary, link);
+    status.classList.remove("error");
+  };
+  const renderPublications = (items) => {
+    document.querySelectorAll(".pub-status").forEach((element) => {
+      const code = element.dataset.status || "";
+      if (statusLabels[code]) element.textContent = statusLabels[code];
+      element.classList.toggle("failed", code === "failed" || code === "stale");
+    });
+  };
+  renderPublications();
+
+  let galleryContext = null;
+  const galleryEvent = document.getElementById("gallery-event");
+  const galleryContextBox = document.getElementById("gallery-context");
+  const refreshGalleryButton = document.getElementById("refresh-gallery");
+  const galleryForm = document.querySelector('form[data-kind="gallery"]');
+
+  const refreshGallery = async () => {
+    const eventId = (galleryEvent.value || "").trim();
+    if (!eventId) {
+      galleryContext = null;
+      galleryContextBox.textContent = "Enter an event ID, then refresh event details.";
+      return false;
+    }
+    if (refreshGalleryButton) refreshGalleryButton.disabled = true;
+    galleryContextBox.textContent = "Loading current gallery details...";
+    try {
+      const { response, result } = await requestJson(`/admin/gallery/events/${encodeURIComponent(eventId)}`);
+      if (!response.ok) {
+        galleryContext = null;
+        galleryContextBox.textContent = result.error?.message || "The gallery could not be loaded. Try Refresh event details.";
+        return false;
+      }
+      const gallery = result.gallery || {};
+      galleryContext = {
+        eventId,
+        manifestSha: gallery.manifest_sha256 || "",
+        version: gallery.version || "",
+        sourceCommit: result.source_commit_sha || sourceCommit
+      };
+      if (!galleryContext.manifestSha) {
+        galleryContext = null;
+        galleryContextBox.textContent = "Current gallery details are incomplete. Refresh event details.";
+        return false;
+      }
+      galleryContextBox.textContent = `Event ${eventId} · version ${galleryContext.version} · manifest ${galleryContext.manifestSha} · source commit ${galleryContext.sourceCommit}. Gallery details refreshed.`;
+      return true;
+    } catch (error) {
+      galleryContext = null;
+      galleryContextBox.textContent = "The gallery could not be refreshed. Try Refresh event details.";
+      return false;
+    } finally {
+      if (refreshGalleryButton) refreshGalleryButton.disabled = false;
+    }
+  };
+  if (refreshGalleryButton) refreshGalleryButton.addEventListener("click", refreshGallery);
+  if (galleryEvent) galleryEvent.addEventListener("change", () => { galleryContext = null; galleryContextBox.textContent = "Event changed. Refresh event details before uploading."; });
+
   document.querySelectorAll("form[data-endpoint]").forEach((form) => {
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const status = form.querySelector(".status");
       const kind = form.dataset.kind;
       const values = new FormData(form);
+      const submitButton = form.querySelector('button[type="submit"]');
       let payload = {};
       if (kind === "gallery") {
-        const files = values.getAll("files");
+        const eventId = String(values.get("event_id") || "").trim();
+        if (!galleryContext || galleryContext.eventId !== eventId) {
+          const ready = await refreshGallery();
+          if (!ready) { setStatus(status, galleryContextBox.textContent, true); return; }
+        }
+        const files = values.getAll("files").filter((file) => file && file.name);
+        if (!files.length) { setStatus(status, "Choose at least one image.", true); return; }
         const images = [];
         for (const file of files) {
-          images.push({ filename: file.name, data_base64: await toBase64(file) });
+          images.push({ filename: file.name, data_base64: await toBase64(file), alt: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "), layout: "portrait" });
         }
-        payload = { event_id: values.get("event_id"), images };
+        payload = {
+          event_id: eventId,
+          images,
+          expected_image_count: images.length,
+          expected_manifest_hash: galleryContext.manifestSha,
+          source_commit_sha: galleryContext.sourceCommit
+        };
       } else if (kind === "cleanup") {
         payload = { draft_id: values.get("draft_id"), reason: values.get("reason") };
       } else {
         const details = {};
-        for (const key of ["summary", "date", "venue", "day", "start_time", "end_time"]) {
-          if (values.get(key)) details[key] = values.get(key);
+        const fields = ["summary", "description", "date", "venue", "day", "start_time", "end_time", "display_time"];
+        for (const key of fields) {
+          const value = String(values.get(key) || "").trim();
+          if (value) details[key] = value;
         }
+        const youtube = String(values.get("youtube") || "").trim();
+        const targetId = kind === "programme"
+          ? values.get("programme_id")
+          : values.get("event_id");
+        const idField = kind === "programme" ? "programme_id" : (kind === "recording" ? "recording_id" : "event_id");
         payload = {
-          event_id: values.get("event_id"),
+          target_type: kind,
+          [idField]: targetId,
+          target_id: targetId,
           title: values.get("title"),
           change_type: "content",
           details,
-          video_links: values.get("youtube") ? [values.get("youtube")] : [],
+          video_links: youtube ? [youtube] : []
         };
+        if (kind === "recording" && youtube) details.url = youtube;
       }
       try {
-        const response = await fetch(form.dataset.endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-          body: JSON.stringify(payload)
-        });
-        const result = await response.json();
-        status.textContent = response.ok ? "Saved." : (result.error?.message || "Request failed.");
-        if (response.ok) form.reset();
+        if (submitButton) submitButton.disabled = true;
+        setStatus(status, kind === "gallery" ? "Uploading staged images..." : "Saving draft...", false);
+        const { response, result } = await requestJson(form.dataset.endpoint, payload);
+        if (!response.ok) {
+          setStatus(status, result.error?.message || "Request failed.", true);
+          return;
+        }
+        if (kind === "gallery") {
+          const requestId = result.replacement?.id || result.request?.id || result.id;
+          status.replaceChildren();
+          const label = document.createTextNode(`Staged images saved as request ${requestId}. `);
+          status.append(label);
+          if (requestId) {
+            const link = document.createElement("a");
+            link.href = `/admin/gallery/replacements/${encodeURIComponent(requestId)}/preview`;
+            link.textContent = "Open private gallery preview";
+            status.append(link);
+          }
+          status.classList.remove("error");
+          form.reset();
+          galleryContext = null;
+          galleryContextBox.textContent = "Gallery details changed after upload. Refresh event details before another upload.";
+        } else if (kind === "cleanup") {
+          setStatus(status, "Cleanup request recorded.", false);
+          form.reset();
+        } else {
+          showSavedDraft(status, result.draft);
+          form.reset();
+        }
       } catch (error) {
-        status.textContent = "Request failed.";
+        setStatus(status, "Request failed.", true);
+      } finally {
+        if (submitButton) submitButton.disabled = false;
       }
     });
   });

@@ -18,7 +18,7 @@ Full suite command:
 python3 -m pytest -q -rs
 ```
 
-Latest result: `100 passed, 0 skipped` (verified 2026-12-23).
+Latest result: `162 passed, 0 skipped` (verified 2026-12-30 on Correction 4 branch).
 
 Supporting verification:
 
@@ -145,7 +145,69 @@ Still open: Tasks 1-5 and 7 of the correction plan; owner-only Cloudflare/produc
 Commits on `main`: `ddaf21e` (Task 6), `337be81` (Task 1), `24808e6` (Task 2), `a22b595` (Task 4), `a1cfa6c` (Task 5), `2e6415a` (Task 3), `de2acbc` (Task 7), plus the isolated gallery rehearsal commit.
 
 - AT01-AT30 and REG01-REG05: Pass, no skips.
-- Latest full suite: `100 passed`.
+- Latest full suite: `158 passed` (Correction 3 branch, 2026-12-29).
 - Task 3: approved gallery replacement builds an allow-listed public PR payload; local publish records PR status and never claims public deployment from the local switch alone. `tests/test_task3_public_gallery.py` now applies the payload to an isolated temp site copy, builds it, verifies approved image SHA-256 values and unchanged poster bytes, then rehearses failed-build rollback from the verified version.
 - Task 7: scheduled refresh uses the live `Africa/Kampala` clock, queues overlapping runs, deploys only from `refs/heads/main`, and writes a step summary.
 - Owner-only checks remain: `DEC-02` approved 2027 planner, `DEC-03` Cloudflare/Access/GitHub App/private storage/CSRF/deploy hook, `DEC-04` His Touch confirmation, `DEC-05` `00:00` vs `04:00` sign-off, `DEC-06` confirmation, manual screenshots, first live scheduled run, and `prototype-4` tag creation.
+
+
+## Correction 1 - JSON importer and future-year calendars
+
+Branch `prototype-4-final-corrections` hardens the planner JSON importer and future-year calendar handling without modifying the 2026 planner fixtures or live event data.
+
+- Malformed non-object JSON rows, invalid/negative declared year or count, conflicting row `source_year` values, malformed CSV extra columns, count mismatches on publish, and unknown planner fields on publish are rejected.
+- JSON years can be declared, supplied with `--source-year`, inferred from unanimous row metadata, or inferred from unanimous row dates. Next-year dates within the planner window are accepted; dates beyond `year + 1` are rejected.
+- Re-serialized, renamed, or copied 2026 fixtures remain blocked by raw digest, normalized row digest, row fixture IDs/source refs, and explicit fixture metadata. Fixture markers propagate to staged records and lifecycle checks.
+- `tests/test_correction1_importer_and_future_calendars.py` covers future-year JSON import/publish, year inference, malformed JSON, fixture bypass attempts, count/unknown-field publish rejection, and a fixed-clock `Africa/Kampala` lifecycle check for an approved 2027 event.
+
+
+## Correction 2 - Event lifecycle and publication approval
+
+Branch `prototype-4-final-corrections` centralizes event approval and public eligibility in one fail-closed helper used by `compute_event_status()`, `compute_event_collections()`, and `build.py`.
+
+- All present `editorial`, `editorial_status`, `review_status`, `approval_status`, `status`, `admin_state`, and `published` values are validated. Unknown, contradictory, disallowed (`draft`, `pending`, `pending_review`, `pending review`, `rejected`, `withheld`, `cancelled`, `postponed`, `test`), and fixture records are excluded from every public collection with diagnostics.
+- `publish_from` accepts only strict ISO dates or datetimes in `Africa/Kampala`; malformed values, booleans, numbers, invalid calendar dates, conflicting override fields, and unauthorized override fields block the record from all collections without falling back to the default. Absent `publish_from` keeps the 2-calendar-month default with corrected month-end clamping.
+- The publication-opening boundary now runs before temporal classification, so a future `publish_from` hides already-started or ended events everywhere. Existing session, overnight, gap, date-only, and final-end boundaries are preserved.
+- `previous_events` and `archived_events` require explicit `historical_approved: true`. Only the `His Touch Worship Experience 2026` record in `src/data/events.json` received that single new field; its date, time, poster, gallery, featuring, and links are unchanged.
+- `tests/test_correction2_event_approval.py` covers full boundary chains, aliases, conflicts, invalid/conflicting overrides, future publish windows, historical gating, build warnings, and fixed-clock rendering on `2026-12-28T18:25:00+03:00`.
+- Existing synthetic past-event fixtures updated with `historical_approved: true` because they intentionally test Previous/archive transitions: `test_AT10_event_leaves_home_upcoming_moves_to_previous`, `test_AT12_late_missed_scheduler_recomputes_state`, `_completed_event` used by WP2 archive tests, `test_Task2_date_only_event_is_active_on_its_date`, and `multi_night_event` in `test_AT09_multi_day_progress_stays_ongoing_between_sessions`. No assertions were weakened, removed, or skipped.
+- Full suite: `146 passed, 0 skipped` (verified 2026-12-28).
+
+
+## Correction 5 - Private draft idempotency isolation
+
+Branch `prototype-4-final-corrections` scopes draft idempotency records to the authenticated actor, server-derived operation, and request ID, and migrates legacy global keys safely.
+
+- `POST /admin/drafts` derives `actor_identity` from the verified normalized identity and `operation` from server routing; forged client identity/operation/protected fields are ignored.
+- Payload SHA-256 fingerprints exclude server timestamps. Same-actor retries with the same payload return `200`/`idempotent: true` only after `read_drafts` and ownership checks; changed payloads return `409` with `request_id was already used with a different payload`.
+- Different actors using the same `request_id` receive isolated drafts and cannot read each other's draft ID, private fields, marker, preview, or payload.
+- SQLite uses a composite unique index on `(actor_identity, operation, request_id)`, `BEGIN IMMEDIATE`, busy timeout, and `IntegrityError` handling. Concurrent same-scope submissions create one draft; different actors both succeed; restart preserves idempotency, conflicts, and the audit hash chain.
+- Legacy global-`idempotency_key` databases are backed up with the SQLite online backup API to `<db>.pre-scoped-idempotency.<timestamp>.bak` (verified, never overwritten), then atomically rebuilt with backfilled actor/operation/request ID/payload hash, preserved rows/audit chain, and no duplicate backup or rebuild on reopen.
+- `tests/test_admin_mvp.py::test_Final5_*` covers actor isolation, forged identity, retry authorization, operation scope, legacy migration/backup/reopen, concurrency/restart, and audit integrity; `tests/test_task5_private_boundary.py` checks scoped idempotency metadata never enters public PR payloads.
+- Full suite: `151 passed, 0 skipped` (verified 2026-12-28).
+
+
+## Correction 3 - Gallery publication through GitHub, failure recovery, and safe retries
+
+Branch `prototype-4-final-corrections` hardens the gallery GitHub App handoff and separates public PR creation from verified local activation.
+
+- `GitHubAppAdapter.create_gallery_pr` uses fixed reviewed draft-PR `base="main"` and opaque `head="approved-update/<request_id>"` independent of `ADMIN_BASE_BRANCH`. It rejects base-commit drift with non-retryable `stale_source` before creating a branch or write.
+- Every payload path is allow-listed (`src/data/events.json` and event-scoped image paths) and size/byte validated. Checked sequential Contents API `PUT`s send the exact current blob `sha` for existing branch files; absent files omit `sha`. Existing branch trees are accepted only when Compare shows no conflicting commits, every commit message matches the approved request, and every changed file is allow-listed.
+- PUT `409`/`422` and foreign-content or foreign-commit conflicts fail non-retryably (`blob_sha_conflict`/`publication_conflict`) with no PR. Open draft PR lookup is idempotent; merged/closed/multiple PRs fail closed.
+- `GalleryPRStore` persists durable `publication_status` (`staged`, `approved`, `pr_pending`, `pr_created`, `pr_merged`, `deployment_verified`, `failed`, `stale`) plus request/branch/commit/PR/file hashes, sanitized error metadata, `retryable`, and `failed_step` while preserving legacy `status` rows.
+- GitHub-configured publish creates/resumes the PR, then stages a pending local version (`v2`) without changing the active manifest (`v1`) or claiming `public_site_updated`. Retrying a retryable failure resumes the same branch, skips already-desired files, and creates one PR. The no-GitHub legacy path remains immediate local publish for existing fixtures.
+- New `GET /admin/gallery/publications/{request_id}` (`read_gallery`) and `POST /admin/gallery/replacements/{request_id}/verify-publication` (alias `/admin/gallery/publications/{request_id}/verify`, `rollback_gallery`) expose durable state and require exact recorded commit, passing CI, merged PR, and deployment verification before atomic activation with rollback to `v1`. Intermediate `pr_merged` and already-verified idempotent responses are safe.
+- Cleanup preview/request/approve return `409 cleanup_blocked` while a publication is `pr_pending`, `pr_created`, `pr_merged`, `failed`, or `stale`.
+- `tests/test_task3_public_gallery.py` uses a strict in-memory fake GitHub transport and isolated `tmp_path` storage (no live GitHub, production data, or media changes) covering allow-listing, stale source, blob conflicts, partial PUT resume, PR retry/idempotency, deferred activation, verification, cleanup gating, RBAC, and absence of staff emails in PR payloads.
+- Full suite: `158 passed, 0 skipped` (verified 2026-12-29).
+
+## Correction 4 - Connected staff dashboard workflows and direct canonical draft PRs
+
+Branch `prototype-4-final-corrections` connects protected staff workflows end to end without auto-publishing.
+
+- `admin_worker/canonical_updates.py` normalizes canonical event/programme/recording drafts, validates dates/times/YouTube URLs, preserves unrelated canonical data, and emits deterministic JSON. Event `display_date` includes the weekday; new events derive `display_time` from `start_time`; programme recurrence weekday/start/end stay synchronized.
+- `GitHubAppAdapter.create_draft_pr` routes canonical drafts to `_create_canonical_draft_pr`: redacted public payload only, fixed `base=main`, opaque `head=approved-update/<draft_id>`, `draft=True`, checked Contents API `PUT`s with exact blob SHAs, allow-listed target paths, and matching draft PR reuse. Legacy drafts remain on the legacy path/base branch.
+- `admin_worker/app.py` validates canonical targets on submission, enforces `expected_revision` (`409` on stale writes), supports preview/approve/reject revision checks, exposes canonical catalogue and gallery context/publications to templates, and records recording YouTube URLs.
+- Staff dashboard, draft preview, and gallery preview templates now provide connected forms/actions, field-level preview, revision-aware review buttons, self-approval exclusion, field labels for accessibility, mobile layout, direct draft links, gallery context refresh, automatic tracked commit SHA for verification, and honest `PR failed`/`staged`/`deployment_verified` labels.
+- Focused tests: `tests/test_admin_mvp.py::test_Correction4_canonical_event_draft_uses_revision_checks_and_canonical_target`, `tests/test_admin_mvp.py::test_Correction4_gallery_preview_does_not_offer_requester_self_approval`, `tests/test_task3_public_gallery.py::test_Correction4_canonical_adapter_updates_event_programme_and_recording_against_main`, and `tests/test_task3_public_gallery.py::test_Correction4_canonical_adapter_resumes_and_reuses_existing_draft_pr`.
+- Full suite: `162 passed, 0 skipped` (verified 2026-12-30).

@@ -13,12 +13,16 @@
     "DEC-06": "Missing optional fields display - omit cleanly by default"
   },
   "timezone": "Africa/Kampala",
+  "historical_approval_field": "historical_approved",
   "mandatory_fields": ["date", "end_date", "activity"],
   "optional_fields": ["title", "summary", "start_time", "end_time", "venue", "venue_short", "poster", "featuring", "sessions", "videos", "admission"],
   "visibility_states": ["draft", "pending_review", "approved", "rejected"],
   "admin_states": ["scheduled", "cancelled", "postponed"],
   "lifecycle": {
     "publish_from_computation": "2 calendar months before event start, with month-end clamping",
+    "publish_from_validation": "publish_from overrides must be strict ISO dates or datetimes in Africa/Kampala; invalid, conflicting, or unauthorized overrides block the record from all collections",
+    "historical_approval": "An event that has reached its final end requires explicit historical_approved: true before inclusion in Previous Events or the archive",
+    "approval_validation": "Every present editorial, review, approval, status, admin_state, and published value must be valid and consistent; unknown, conflicting, disallowed, or fixture records fail closed",
     "previous_events_look_back": "configurable via DEC-01, defaults to no automatic look-back for test fixtures",
     "empty_state_message": "No upcoming events have been published"
   }

@@ -5,27 +5,39 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import re
 import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from scripts.event_lifecycle import KNOWN_FIXTURE_SHA256
+from scripts.event_lifecycle import (
+    KNOWN_FIXTURE_NORMALIZED_SHA256,
+    KNOWN_FIXTURE_SHA256,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = PROJECT_ROOT / "src" / "data"
 CSV_PATH = DATA_DIR / "events_2026.csv"
+JSON_PATH = DATA_DIR / "events_2026.json"
 STAGING_DIR = DATA_DIR / "staging"
 REPORT_PATH = STAGING_DIR / "import_report.json"
 STAGED_EVENTS_PATH = STAGING_DIR / "events.json"
 PRODUCTION_EVENTS_PATH = DATA_DIR / "events.json"
 FIXTURE_APPROVAL_BYPASS_REFS = {"test", "fixture", "2026"}
+ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+FIXTURE_ID_PREFIXES = ("test-event-", "test-fixture-")
+FIXTURE_SOURCE_REF_PREFIXES = ("events_2026_",)
 KNOWN_FIELDS = {
     "id", "title", "activity", "date", "end_date", "start_time", "end_time",
     "venue", "venue_short", "summary", "description", "poster", "featuring",
     "sessions", "videos", "admission", "published", "sort_order", "source_year",
     "source_hash", "source_ref", "classification", "recurrence", "recurrence_type",
     "parent_event_id", "session_of", "status", "editorial", "admin_state",
+    "is_test_fixture", "test", "display_date", "display_time", "media",
+    "external_links", "use_site_youtube", "use_site_facebook",
+    "use_site_directions", "publish_from", "approval_ref", "approved_at",
+    "review_status", "source_file", "source_sha256",
 }
 
 
@@ -44,6 +56,10 @@ def make_stable_id(record: dict[str, Any]) -> str:
     return sha256_hash(base)[:16]
 
 
+def _is_iso_date(value: Any) -> bool:
+    return isinstance(value, str) and bool(ISO_DATE_RE.fullmatch(value))
+
+
 def validate_mandatory(record: dict[str, Any]) -> tuple[list[str], list[str]]:
     missing: list[str] = []
     errors: list[str] = []
@@ -56,22 +72,30 @@ def validate_mandatory(record: dict[str, Any]) -> tuple[list[str], list[str]]:
         missing.append("date")
         errors.append("date is missing")
     else:
-        try:
-            date.fromisoformat(date_val)
-        except (ValueError, TypeError):
+        if not _is_iso_date(date_val):
             missing.append("date")
             errors.append(f"date '{date_val}' is not valid ISO")
+        else:
+            try:
+                date.fromisoformat(date_val)
+            except ValueError:
+                missing.append("date")
+                errors.append(f"date '{date_val}' is not valid ISO")
         end_date_val = record.get("end_date")
         if not end_date_val:
             missing.append("end_date")
             errors.append("end_date is missing")
         else:
-            try:
-                if date.fromisoformat(end_date_val) < date.fromisoformat(date_val):
-                    errors.append("end_date < date")
-            except (ValueError, TypeError):
+            if not _is_iso_date(end_date_val):
                 missing.append("end_date")
                 errors.append(f"end_date '{end_date_val}' not valid ISO")
+            elif _is_iso_date(date_val):
+                try:
+                    if date.fromisoformat(end_date_val) < date.fromisoformat(date_val):
+                        errors.append("end_date < date")
+                except ValueError:
+                    missing.append("end_date")
+                    errors.append(f"end_date '{end_date_val}' not valid ISO")
     return missing, errors
 
 
@@ -89,13 +113,47 @@ def _coerce_csv_value(value: str) -> Any:
         return value
 
 
+def _declared_integer(value: Any, label: str, *, minimum: int = 0) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+        raise PlannerImportError(f"{label} must be an integer >= {minimum}.")
+    return value
+
+
+def _fixture_row(raw_record: dict[str, Any]) -> bool:
+    if raw_record.get("is_test_fixture") is True or raw_record.get("test") is True:
+        return True
+    raw_id = str(raw_record.get("id") or "")
+    if raw_id.startswith(FIXTURE_ID_PREFIXES):
+        return True
+    source_ref = str(raw_record.get("source_ref") or "")
+    if source_ref.startswith(FIXTURE_SOURCE_REF_PREFIXES):
+        return True
+    digest = raw_record.get("source_sha256")
+    return isinstance(digest, str) and digest.lower() in KNOWN_FIXTURE_SHA256
+
+
+def _normalized_rows_digest(rows: list[dict[str, Any]]) -> str:
+    canonical = json.dumps(
+        rows,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        default=str,
+    )
+    return sha256_hash(canonical)
+
+
 def _read_rows(source_path: Path, source_year: int | None):
     raw = source_path.read_bytes()
     digest = sha256_hash(raw)
     declared_year = None
     declared_count = None
-    if source_path.suffix.lower() == ".json":
-        payload = json.loads(raw.decode("utf-8"))
+    is_json = source_path.suffix.lower() == ".json"
+    if is_json:
+        try:
+            payload = json.loads(raw.decode("utf-8-sig"))
+        except UnicodeDecodeError as exc:
+            raise PlannerImportError("Planner JSON must be valid UTF-8.") from exc
         if isinstance(payload, dict):
             rows = payload.get("events")
             declared_year = payload.get("year")
@@ -106,35 +164,69 @@ def _read_rows(source_path: Path, source_year: int | None):
             raise PlannerImportError("Planner JSON must be an object or an events array.")
         if not isinstance(rows, list):
             raise PlannerImportError("Planner JSON requires an 'events' array.")
-        rows = [dict(row) for row in rows if isinstance(row, dict)]
+        normalized_rows: list[dict[str, Any]] = []
+        for index, row in enumerate(rows, start=1):
+            if not isinstance(row, dict):
+                raise PlannerImportError(
+                    f"Planner JSON row {index} must be an object."
+                )
+            normalized_rows.append(dict(row))
+        rows = normalized_rows
     else:
-        with source_path.open(newline="", encoding="utf-8") as handle:
-            rows = [
-                {key: _coerce_csv_value(value or "") for key, value in row.items()}
-                for row in csv.DictReader(handle)
-            ]
+        rows = []
+        with source_path.open(newline="", encoding="utf-8-sig") as handle:
+            reader = csv.DictReader(handle)
+            for index, row in enumerate(reader, start=1):
+                if None in row:
+                    raise PlannerImportError(
+                        f"Planner CSV row {index} has extra columns."
+                    )
+                rows.append(
+                    {key: _coerce_csv_value(value or "") for key, value in row.items()}
+                )
     if declared_year is not None:
-        try:
-            declared_year = int(declared_year)
-        except (TypeError, ValueError) as exc:
-            raise PlannerImportError("Declared planner year must be an integer.") from exc
+        declared_year = _declared_integer(declared_year, "Declared planner year", minimum=1)
+        if declared_year > 9999:
+            raise PlannerImportError("Declared planner year is out of range.")
     if declared_count is not None:
-        try:
-            declared_count = int(declared_count)
-        except (TypeError, ValueError) as exc:
-            raise PlannerImportError("Declared planner count must be an integer.") from exc
-    year = declared_year or source_year
-    if year is None:
-        row_years = {row.get("source_year") for row in rows if row.get("source_year")}
-        if len(row_years) == 1:
-            year = int(next(iter(row_years)))
-    if year is None:
-        raise PlannerImportError(
-            "Planner year is unknown; pass --source-year explicitly."
-        )
+        declared_count = _declared_integer(declared_count, "Declared planner count")
+    if source_year is not None:
+        source_year = _declared_integer(source_year, "--source-year", minimum=1)
+        if source_year > 9999:
+            raise PlannerImportError("--source-year is out of range.")
     if source_year is not None and declared_year is not None and source_year != declared_year:
         raise PlannerImportError(
             f"--source-year {source_year} disagrees with declared year {declared_year}."
+        )
+    year = declared_year if declared_year is not None else source_year
+    if year is None:
+        row_years = set()
+        for row in rows:
+            value = row.get("source_year")
+            if value in (None, ""):
+                continue
+            try:
+                row_years.add(_declared_integer(value, "Row source_year", minimum=1))
+            except PlannerImportError:
+                raise
+        if len(row_years) == 1:
+            year = next(iter(row_years))
+        elif len(row_years) > 1:
+            raise PlannerImportError("Planner rows declare conflicting source_year values.")
+    if year is None and is_json:
+        date_years = set()
+        for row in rows:
+            value = row.get("date")
+            if _is_iso_date(value):
+                try:
+                    date_years.add(date.fromisoformat(value).year)
+                except ValueError:
+                    continue
+        if len(date_years) == 1:
+            year = next(iter(date_years))
+    if year is None:
+        raise PlannerImportError(
+            "Planner year is unknown; pass --source-year explicitly."
         )
     return rows, year, declared_count, digest
 
@@ -148,7 +240,11 @@ def import_from_source(
     if not path.is_file():
         raise PlannerImportError(f"Planner source not found: {path}")
     rows, year, declared_count, digest = _read_rows(path, source_year)
-    is_fixture = digest in KNOWN_FIXTURE_SHA256
+    is_fixture = (
+        digest in KNOWN_FIXTURE_SHA256
+        or _normalized_rows_digest(rows) in KNOWN_FIXTURE_NORMALIZED_SHA256
+        or any(_fixture_row(row) for row in rows)
+    )
 
     valid: list[dict[str, Any]] = []
     missing_mandatory: list[tuple[int, list[str]]] = []
@@ -163,6 +259,17 @@ def import_from_source(
         extra = sorted(set(record) - KNOWN_FIELDS)
         if extra:
             unknown_fields[f"row_{index + 1}"] = extra
+        raw_source_year = raw_record.get("source_year")
+        if raw_source_year not in (None, ""):
+            if (
+                isinstance(raw_source_year, bool)
+                or not isinstance(raw_source_year, int)
+                or raw_source_year != year
+            ):
+                year_mismatches.append(
+                    {"row": index + 1, "reason": "row source_year disagrees with planner year"}
+                )
+                continue
         source_hash = sha256_hash(json.dumps(record, sort_keys=True, default=str))
         source_hashes[index] = source_hash
         record["source_hash"] = source_hash
@@ -170,7 +277,7 @@ def import_from_source(
         record["source_file"] = path.name
         record["source_ref"] = f"{path.stem}_row_{index + 1}"
         record["source_sha256"] = digest
-        record["is_test_fixture"] = is_fixture
+        record["is_test_fixture"] = is_fixture or _fixture_row(raw_record)
 
         missing, errors = validate_mandatory(record)
         if missing:
@@ -243,8 +350,24 @@ def import_from_source(
     }
 
 
-def import_from_csv(dry_run: bool = True, csv_path: Path | str | None = None) -> dict[str, Any]:
-    return import_from_source(csv_path, dry_run=dry_run)
+def import_from_csv(
+    dry_run: bool = True,
+    csv_path: Path | str | None = None,
+    source_year: int | None = None,
+) -> dict[str, Any]:
+    return import_from_source(csv_path, dry_run=dry_run, source_year=source_year)
+
+
+def import_from_json(
+    dry_run: bool = True,
+    json_path: Path | str | None = None,
+    source_year: int | None = None,
+) -> dict[str, Any]:
+    return import_from_source(
+        json_path if json_path is not None else JSON_PATH,
+        dry_run=dry_run,
+        source_year=source_year,
+    )
 
 
 def print_classification_summary(result: dict[str, Any]) -> None:
@@ -302,6 +425,10 @@ def validate_publish_request(
         errors.append(f"Output directory does not exist: {Path(output_path).parent}")
     if result.get("is_test_fixture"):
         errors.append("Test fixtures are blocked from publication, even when renamed or copied.")
+    if result.get("count_mismatch"):
+        errors.append("Declared planner count does not match the actual row count.")
+    if result.get("unknown_fields"):
+        errors.append("Unknown planner fields must be removed before publishing.")
     if result.get("collisions"):
         errors.append("Unresolved ID collisions must be corrected before publishing.")
     if result.get("missing_mandatory") or result.get("invalid_dates") or result.get("year_mismatches"):

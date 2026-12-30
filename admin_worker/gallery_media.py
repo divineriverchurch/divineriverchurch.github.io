@@ -1038,6 +1038,89 @@ class GalleryService:
             )
             return request
 
+    def _validate_publish_locked(
+        self,
+        event_id: str,
+        request_id: str,
+        source_revision: str,
+    ) -> dict[str, Any]:
+        request = self.storage.load_request(event_id, request_id)
+        if request.get("event_id") != event_id:
+            raise GalleryNotFoundError("Gallery request was not found for this event.")
+        if request.get("status") != "approved" or not request.get("approved_by"):
+            raise GalleryError("A named approver must sign off before publishing.", status=409, code="approval_required")
+        if request.get("approved_by") == request.get("requested_by"):
+            raise GalleryForbiddenError("Self-approval is not permitted for gallery replacement.")
+        state, _, active_sha = self._active(event_id)
+        if state.get("pending_version"):
+            raise GalleryError(
+                "Another gallery publication is awaiting deployment verification.",
+                status=409,
+                code="publication_pending",
+            )
+        if source_revision != request.get("source_revision"):
+            raise RevisionConflictError("The checked-out Git revision changed before publish.")
+        if active_sha != request.get("current_manifest_sha256"):
+            raise RevisionConflictError("The active gallery manifest changed before publish.")
+        backup_id = str(request.get("backup_id"))
+        backup_meta = self._verify_backup(event_id, backup_id)
+        if backup_meta.get("manifest_sha256") != request.get("current_manifest_sha256"):
+            raise BackupVerificationError("Rollback backup is no longer valid.")
+        preview = request.get("preview")
+        if not isinstance(preview, dict):
+            raise GalleryError("Gallery preview is missing.", status=500)
+        manifest = preview.get("manifest")
+        if not isinstance(manifest, dict):
+            raise GalleryError("Gallery preview manifest is missing.", status=500)
+        if compute_manifest_sha256(manifest) != preview.get("manifest_sha256"):
+            raise GalleryValidationError("Preview manifest hash mismatch.")
+        staged_files: dict[str, bytes] = {}
+        for item in manifest.get("gallery", []):
+            path = item["image"]
+            data = self.storage.read_staging_file(request_id, path)
+            if _sha256(data) != item["sha256"]:
+                raise GalleryValidationError(f"Staged image hash mismatch: {path}")
+            staged_files[path] = data
+        poster_path = manifest.get("poster")
+        if isinstance(poster_path, str) and poster_path:
+            poster_bytes = self._read_version_file_for_publish(event_id, state["active_version"], poster_path, manifest)
+            staged_files[poster_path] = poster_bytes
+        return {
+            "event_id": event_id,
+            "request": request,
+            "state": state,
+            "manifest": manifest,
+            "manifest_sha256": preview["manifest_sha256"],
+            "active_sha": active_sha,
+            "backup_id": backup_id,
+            "files": staged_files,
+        }
+
+    def prepare_publication(
+        self,
+        event_id: str,
+        request_id: str,
+        *,
+        source_revision: str,
+    ) -> dict[str, Any]:
+        self._require_storage()
+        event_id = _validate_event_id(event_id)
+        _validate_identifier(request_id, "request_id")
+        with self._lock_for(event_id):
+            request = self.storage.load_request(event_id, request_id)
+            if request.get("event_id") != event_id:
+                raise GalleryNotFoundError("Gallery request was not found for this event.")
+            context = self._validate_publish_locked(event_id, request_id, source_revision)
+            return {
+                "event_id": event_id,
+                "request": copy.deepcopy(context["request"]),
+                "manifest": copy.deepcopy(context["manifest"]),
+                "manifest_sha256": context["manifest_sha256"],
+                "active_manifest_sha256": context["active_sha"],
+                "backup_id": context["backup_id"],
+                "files": dict(context["files"]),
+            }
+
     def publish_replacement(
         self,
         actor: str,
@@ -1046,63 +1129,85 @@ class GalleryService:
         request_id: str,
         *,
         source_revision: str,
+        defer_activation: bool = False,
     ) -> dict[str, Any]:
+        self._require_storage()
         event_id = _validate_event_id(event_id)
         _validate_identifier(request_id, "request_id")
         with self._lock_for(event_id):
             request = self.storage.load_request(event_id, request_id)
-            if request.get("status") != "approved" or not request.get("approved_by"):
-                raise GalleryError("A named approver must sign off before publishing.", status=409, code="approval_required")
-            if request.get("approved_by") == request.get("requested_by"):
-                raise GalleryForbiddenError("Self-approval is not permitted for gallery replacement.")
-            state, active_manifest, active_sha = self._active(event_id)
-            if source_revision != request.get("source_revision"):
-                raise RevisionConflictError("The checked-out Git revision changed before publish.")
-            if active_sha != request.get("current_manifest_sha256"):
-                raise RevisionConflictError("The active gallery manifest changed before publish.")
-            backup_id = str(request.get("backup_id"))
-            backup_meta = self._verify_backup(event_id, backup_id)
-            if backup_meta.get("manifest_sha256") != request.get("current_manifest_sha256"):
-                raise BackupVerificationError("Rollback backup is no longer valid.")
-            preview = request.get("preview")
-            if not isinstance(preview, dict):
-                raise GalleryError("Gallery preview is missing.", status=500)
-            manifest = preview.get("manifest")
-            if not isinstance(manifest, dict):
-                raise GalleryError("Gallery preview manifest is missing.", status=500)
-            if compute_manifest_sha256(manifest) != preview.get("manifest_sha256"):
-                raise GalleryValidationError("Preview manifest hash mismatch.")
-            staged_files: dict[str, bytes] = {}
-            for item in manifest.get("gallery", []):
-                path = item["image"]
-                data = self.storage.read_staging_file(request_id, path)
-                if _sha256(data) != item["sha256"]:
-                    raise GalleryValidationError(f"Staged image hash mismatch: {path}")
-                staged_files[path] = data
-            poster_path = manifest.get("poster")
-            if isinstance(poster_path, str) and poster_path:
-                poster_bytes = self._read_version_file_for_publish(event_id, state["active_version"], poster_path, manifest)
-                staged_files[poster_path] = poster_bytes
+            if request.get("event_id") != event_id:
+                raise GalleryNotFoundError("Gallery request was not found for this event.")
+            context = self._validate_publish_locked(event_id, request_id, source_revision)
+            state = context["state"]
+            manifest = context["manifest"]
+            staged_files = context["files"]
+            active_sha = context["active_sha"]
+            backup_id = context["backup_id"]
+            manifest_sha = context["manifest_sha256"]
             version_id = f"v{int(state.get('next_version', 2))}"
             self.storage.write_version(event_id, version_id, manifest, staged_files)
             previous_version = state["active_version"]
             now = self._timestamp()
             state["versions"][version_id] = {
-                "manifest_sha256": preview["manifest_sha256"],
+                "manifest_sha256": manifest_sha,
                 "created_at": now,
                 "source_revision": source_revision,
                 "files": manifest_file_hashes(manifest),
             }
+            state["next_version"] = int(state.get("next_version", 2)) + 1
+            if defer_activation:
+                state["pending_version"] = version_id
+                state["pending_request_id"] = request_id
+                self.storage.save_state(event_id, state)
+                request["status"] = "publication_pending"
+                request["pending_version"] = version_id
+                request["pending_manifest_sha256"] = manifest_sha
+                request["pending_published_by"] = actor
+                request["pending_published_by_role"] = role
+                request["pending_published_at"] = now
+                request["updated_at"] = now
+                self.storage.save_request(event_id, request)
+                self.storage.delete_staging(request_id)
+                self._record(
+                    actor,
+                    role,
+                    source_revision,
+                    "gallery_publication_staged",
+                    request_id,
+                    {
+                        "event_id": event_id,
+                        "request_id": request_id,
+                        "source_revision": source_revision,
+                        "active_manifest_sha256": active_sha,
+                        "manifest_sha256": manifest_sha,
+                        "backup_id": backup_id,
+                        "approved_by": request.get("approved_by"),
+                        "requested_by": request.get("requested_by"),
+                        "pending_version": version_id,
+                        "image_count": len(manifest.get("gallery", [])),
+                        "file_hashes": manifest_file_hashes(manifest),
+                    },
+                )
+                return {
+                    "request": request,
+                    "version": version_id,
+                    "rollback_version": state.get("rollback_version"),
+                    "manifest": manifest,
+                    "manifest_sha256": manifest_sha,
+                    "backup_id": backup_id,
+                    "publication_pending": True,
+                    "active_version": previous_version,
+                }
             state["rollback_version"] = previous_version
             state["active_version"] = version_id
-            state["next_version"] = int(state.get("next_version", 2)) + 1
             self.storage.save_state(event_id, state)
             request["status"] = "published"
             request["published_by"] = actor
             request["published_by_role"] = role
             request["published_at"] = now
             request["published_version"] = version_id
-            request["published_manifest_sha256"] = preview["manifest_sha256"]
+            request["published_manifest_sha256"] = manifest_sha
             request["updated_at"] = now
             self.storage.save_request(event_id, request)
             self.storage.delete_staging(request_id)
@@ -1117,7 +1222,7 @@ class GalleryService:
                     "request_id": request_id,
                     "source_revision": source_revision,
                     "previous_manifest_sha256": active_sha,
-                    "manifest_sha256": preview["manifest_sha256"],
+                    "manifest_sha256": manifest_sha,
                     "backup_id": backup_id,
                     "approved_by": request.get("approved_by"),
                     "requested_by": request.get("requested_by"),
@@ -1132,8 +1237,109 @@ class GalleryService:
                 "version": version_id,
                 "rollback_version": previous_version,
                 "manifest": manifest,
-                "manifest_sha256": preview["manifest_sha256"],
+                "manifest_sha256": manifest_sha,
                 "backup_id": backup_id,
+            }
+
+    def activate_publication(
+        self,
+        actor: str,
+        role: str,
+        event_id: str,
+        request_id: str,
+        *,
+        source_revision: str,
+        expected_manifest_sha256: str | None = None,
+    ) -> dict[str, Any]:
+        self._require_storage()
+        event_id = _validate_event_id(event_id)
+        _validate_identifier(request_id, "request_id")
+        with self._lock_for(event_id):
+            request = self.storage.load_request(event_id, request_id)
+            if request.get("event_id") != event_id:
+                raise GalleryNotFoundError("Gallery request was not found for this event.")
+            pending_version = request.get("pending_version")
+            pending_sha = request.get("pending_manifest_sha256")
+            if request.get("status") == "published" and request.get("published_version") == pending_version:
+                state, _, active_sha = self._active(event_id)
+                if active_sha != pending_sha:
+                    raise RevisionConflictError("The active gallery manifest no longer matches the verified publication.")
+                return {
+                    "request": request,
+                    "version": pending_version,
+                    "rollback_version": state.get("rollback_version"),
+                    "manifest": self.storage.load_manifest(event_id, pending_version),
+                    "manifest_sha256": pending_sha,
+                    "backup_id": request.get("backup_id"),
+                    "already_active": True,
+                }
+            if request.get("status") != "publication_pending" or not isinstance(pending_version, str) or not pending_version:
+                raise GalleryError("No staged gallery publication is awaiting activation.", status=409, code="publication_not_pending")
+            if expected_manifest_sha256 and expected_manifest_sha256 != pending_sha:
+                raise RevisionConflictError("The staged gallery publication hash changed before verification.")
+            state, _, active_sha = self._active(event_id)
+            if active_sha != request.get("current_manifest_sha256"):
+                raise RevisionConflictError("The active gallery manifest changed before verification.")
+            if state.get("pending_version") != pending_version or state.get("pending_request_id") != request_id:
+                raise RevisionConflictError("The staged gallery publication pointer changed before verification.")
+            version_meta = state.get("versions", {}).get(pending_version)
+            if not isinstance(version_meta, dict) or version_meta.get("manifest_sha256") != pending_sha:
+                raise BackupVerificationError("Staged gallery publication metadata is invalid.")
+            manifest = self.storage.load_manifest(event_id, pending_version)
+            if compute_manifest_sha256(manifest) != pending_sha:
+                raise BackupVerificationError("Staged gallery publication manifest hash mismatch.")
+            self._read_version_files(event_id, pending_version, manifest)
+            previous_version = state["active_version"]
+            now = self._timestamp()
+            state["rollback_version"] = previous_version
+            state["active_version"] = pending_version
+            state.pop("pending_version", None)
+            state.pop("pending_request_id", None)
+            self.storage.save_state(event_id, state)
+            publisher = request.get("pending_published_by") or actor
+            publisher_role = request.get("pending_published_by_role") or role
+            request["status"] = "published"
+            request["published_by"] = publisher
+            request["published_by_role"] = publisher_role
+            request["published_at"] = request.get("pending_published_at") or now
+            request["published_version"] = pending_version
+            request["published_manifest_sha256"] = pending_sha
+            request["activated_by"] = actor
+            request["activated_by_role"] = role
+            request["activated_at"] = now
+            request["updated_at"] = now
+            self.storage.save_request(event_id, request)
+            self.storage.delete_staging(request_id)
+            self._record(
+                actor,
+                role,
+                source_revision,
+                "gallery_replacement_published",
+                request_id,
+                {
+                    "event_id": event_id,
+                    "request_id": request_id,
+                    "source_revision": source_revision,
+                    "previous_manifest_sha256": active_sha,
+                    "manifest_sha256": pending_sha,
+                    "backup_id": request.get("backup_id"),
+                    "approved_by": request.get("approved_by"),
+                    "requested_by": request.get("requested_by"),
+                    "version": pending_version,
+                    "rollback_version": previous_version,
+                    "image_count": len(manifest.get("gallery", [])),
+                    "file_hashes": manifest_file_hashes(manifest),
+                    "activated_by": actor,
+                    "publisher": publisher,
+                },
+            )
+            return {
+                "request": request,
+                "version": pending_version,
+                "rollback_version": previous_version,
+                "manifest": manifest,
+                "manifest_sha256": pending_sha,
+                "backup_id": request.get("backup_id"),
             }
 
     def _read_version_file_for_publish(

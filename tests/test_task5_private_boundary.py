@@ -18,6 +18,10 @@ def test_task5_public_payload_allow_list_excludes_private_fields():
         "event_id": "event-1",
         "title": "Public title",
         "created_by": "editor.test@example.invalid",
+        "actor_identity": "editor.test@example.invalid",
+        "operation": "submit_draft",
+        "request_id": "shared-req-001",
+        "idempotency_payload_hash": "a" * 64,
         "approved_by": "approver.test@example.invalid",
         "source_revision": "secret-revision",
         "details": {
@@ -29,11 +33,19 @@ def test_task5_public_payload_allow_list_excludes_private_fields():
     payload = _public_payload(draft)
     assert payload["event_id"] == "event-1"
     assert payload["details"]["summary"] == "Public summary"
-    assert "created_by" not in payload
-    assert "approved_by" not in payload
-    assert "source_revision" not in payload
+    for private_field in (
+        "created_by",
+        "actor_identity",
+        "operation",
+        "request_id",
+        "idempotency_payload_hash",
+        "approved_by",
+        "source_revision",
+    ):
+        assert private_field not in payload
     assert "PRIVATE_NOTE_APPROVAL_7Q" not in str(payload)
     assert "@example.invalid" not in str(payload)
+    assert "shared-req-001" not in str(payload)
     assert public_payload_sha256(draft) == public_payload_sha256(dict(draft))
 
 

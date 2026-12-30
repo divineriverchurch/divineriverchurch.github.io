@@ -61,6 +61,7 @@ Events in `src/data/events.json` use this shape:
   "use_site_facebook": true,
   "use_site_directions": true,
   "published": true,
+  "historical_approved": true,
   "sort_order": 1,
   "editorial": "approved",
   "admin_state": "scheduled"
@@ -70,10 +71,14 @@ Events in `src/data/events.json` use this shape:
 ### Required and lifecycle fields
 
 - Mandatory content fields from `event_policy.json`: `date`, `end_date`, `activity` for imported planner rows; public event records additionally require the validated title/summary/id fields expected by `build.py`.
-- Visibility state (`editorial`): `draft`, `pending_review`, `approved`, `rejected`.
-- Admin state (`admin_state`): `scheduled`, `cancelled`, `postponed`.
+- Visibility state (`editorial`): `approved` is publishable; `draft`, `pending`, `pending_review`, `rejected`, `withheld`, and `test` are excluded.
+- Admin state (`admin_state`): `scheduled` is publishable; `cancelled`, `canceled`, and `postponed` are excluded.
 - Public visibility requires explicit `published: true`. Missing `published` defaults to unpublished.
-- Lifecycle collections (`Scheduled`, `Upcoming`, `Ongoing`, `Previous`) are computed at build time from event date, end date, sessions, and `Africa/Kampala` using `scripts/event_lifecycle.py`; they are not stored as mutable flags.
+- All present approval aliases (`editorial`, `editorial_status`, `review_status`, `approval_status`, `status`, `admin_state`, `published`) are validated and must agree. Unknown values, contradictions, disallowed states, and fixture records fail closed with diagnostics. Narrow legacy compatibility maps `published: true` alone to editorial `approved` and administrative `scheduled`; it never overrides an explicit negative or conflicting value.
+- `publish_from` overrides accept only strict ISO dates or datetimes interpreted in `Africa/Kampala`. Malformed values, booleans, numbers, non-ISO text, invalid calendar dates, conflicting override fields, or unauthorized override fields block the record from every public collection. Absent `publish_from` retains the 2-calendar-month default with month-end clamping.
+- The publication-opening boundary is evaluated before temporal state, so a future `publish_from` hides an event everywhere even if its date or end date has passed.
+- An event that has reached its final end requires explicit `historical_approved: true` before entering `previous_events` or `archived_events`. Missing, false, withheld, or malformed historical approval excludes the record from all public collections.
+- Lifecycle collections (`Scheduled`, `Upcoming`, `Ongoing`, `Previous`, and archived previous events) are computed at build time from event date, end date, sessions, and `Africa/Kampala` using the single approval helper in `scripts/event_lifecycle.py`; they are not stored as mutable flags.
 - Missing optional fields (`DEC-06`) are omitted cleanly by templates instead of showing empty placeholders.
 - Optional media fields: poster is separate from the Featured Guests gallery. Missing poster or recordings must not produce broken markup (`AT19`).
 
@@ -124,11 +129,15 @@ Rules enforced by `scripts/event_videos.py` and `build.py`:
 | `default_publish_lead_months` | `2` |
 | `archive_look_back_months` | `3` (`DEC-01`: Previous Events default; older events stay in the collapsed archive) |
 | `timezone` | `Africa/Kampala` |
+| `historical_approval_field` | `historical_approved` (must be `true` before Previous Events or archive inclusion) |
 | `mandatory_fields` | `date`, `end_date`, `activity` |
 | `optional_fields` | `title`, `summary`, `start_time`, `end_time`, `venue`, `venue_short`, `poster`, `featuring`, `sessions`, `videos`, `admission` |
 | `visibility_states` | `draft`, `pending_review`, `approved`, `rejected` |
 | `admin_states` | `scheduled`, `cancelled`, `postponed` |
 | `lifecycle.publish_from_computation` | 2 calendar months before event start, with month-end clamping |
+| `lifecycle.publish_from_validation` | Strict ISO date/datetime in `Africa/Kampala`; invalid, conflicting, or unauthorized overrides block all collections |
+| `lifecycle.historical_approval` | Explicit `historical_approved: true` required before Previous Events or archive inclusion |
+| `lifecycle.approval_validation` | All present state aliases and `published` must be valid and consistent; unknown/conflicting/disallowed/fixture records fail closed |
 | `lifecycle.previous_events_look_back` | 3 calendar months by default (`DEC-01`); older completed events remain published in `archived_events` |
 | `lifecycle.empty_state_message` | `No upcoming events have been published` |
 
@@ -200,7 +209,9 @@ PY
 
 ## Correction-plan schema notes
 
-- Planner JSON contract: top-level `year`, `count`, and `events`. Declared year/count are checked against actual rows; year-crossing events may end in `year + 1`. CSV input requires `--source-year` when the year is not encoded.
-- Fixture guards are content-based (SHA-256 fingerprints plus explicit fixture metadata), not a hardcoded year exclusion. `events_2026` stays a fixture even when renamed or copied.
+- Planner JSON contract: top-level `year`, `count`, and `events`. Declared year/count are checked against actual rows; year-crossing events may end in `year + 1`, and annual planners may include next-year dates within that window. JSON rows must be objects, declared year/count must be integers, and JSON input can infer an undeclared year from row dates only when all dated rows agree. CSV input requires `--source-year` when the year is not encoded.
+- Fixture guards are content-based (SHA-256 fingerprints, normalized row fingerprints, and explicit fixture metadata), not a hardcoded year exclusion. `events_2026` stays a fixture even when renamed, copied, or re-serialized.
+- Publishing rejects declared-count mismatches, unknown planner fields, fixture metadata, conflicting row `source_year` values, and unverified rows. Future-year calendar rows keep their planner `source_year` while dates are evaluated in `Africa/Kampala` by the event lifecycle.
 - Staging writes separate staged event records and a validation report; canonical `src/data/events.json` is untouched during dry runs.
-- Event lifecycle uses one normalized contract: explicit approved editorial state, permitted administrative state, non-fixture, then temporal boundaries. Unknown states are excluded. Date-only events run from `00:00` on `date` to exclusive `00:00` on `end_date + 1 day`.
+- Event lifecycle uses one normalized contract: explicit approved editorial state, permitted administrative state, permitted `published` flag, non-fixture, strict `publish_from`, then publication-opening and temporal boundaries. Unknown, contradictory, disallowed, and fixture states are excluded with diagnostics. Date-only events run from `00:00` on `date` to exclusive `00:00` on `end_date + 1 day`.
+- Ended events additionally require explicit `historical_approved: true`; missing, false, withheld, or malformed values keep the event out of `previous_events` and `archived_events` and all other public collections. `His Touch Worship Experience 2026` carries that single approval field without changing its date, time, posters, gallery, or links.
