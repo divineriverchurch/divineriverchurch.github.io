@@ -26,18 +26,33 @@ def _planner(tmp_path: Path) -> Path:
             {
                 "year": 2027,
                 "count": 2,
+                "coverage": {
+                    "scope": "partial",
+                    "start": "2027-01-01",
+                    "end": "2027-12-31",
+                },
                 "events": [
                     {
                         "activity": "Youth Conference",
                         "title": "Youth Conference",
                         "date": "2027-06-01",
                         "end_date": "2027-06-01",
+                        "media": {
+                            "poster": "assets/images/events/2026-10-19 20.36.21.jpeg",
+                            "poster_alt": "Youth Conference poster",
+                            "gallery": [],
+                        },
                     },
                     {
                         "activity": "Watch Night",
                         "title": "Watch Night",
                         "date": "2027-12-30",
                         "end_date": "2028-01-02",
+                        "media": {
+                            "poster": "assets/images/events/2026-10-19 20.36.21.jpeg",
+                            "poster_alt": "Watch Night poster",
+                            "gallery": [],
+                        },
                     },
                 ],
             }

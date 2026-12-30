@@ -193,12 +193,14 @@ PY
    - zero missing mandatory fields and zero invalid dates;
    - collision list reviewed manually;
    - any date/time conflicts flagged (`DEC-04`) and resolved by the owner, never silently changed.
-3. Transform staged rows into canonical event records with approved public fields, media, and `editorial`/`admin_state` values.
-4. Keep optional fields omitted when not supplied (`DEC-06`).
-5. Do not invent posters, guest names, venues, service times, or external URLs.
-6. Run `python3 -m pytest -q` (must pass 79 tests including `AT01-AT05` and `REG01-REG05`).
-7. Run `SITE_BASE_URL=<approved production URL> python3 build.py` and inspect `dist/sitemap.xml`, `dist/robots.txt`, canonical links, and event output.
-8. Submit changes through the content workflow; do not publish by editing `dist/`.
+3. Confirm input coverage (`coverage` JSON object or `--coverage partial|full`, `--coverage-start`, `--coverage-end`); publication requires confirmed coverage and rejects rows whose start date falls outside it. A full planner is still additive.
+4. Review the reconciliation report: new rows are staged, unchanged rows are skipped, and conflicts require an explicit reviewed link (`--link-existing INCOMING=EXISTING`) and/or approved change (`--approve-change INCOMING_ID`) before publication.
+5. Transform staged rows into canonical event records with approved public fields, media, and `editorial`/`admin_state` values.
+6. Keep optional fields omitted when not supplied (`DEC-06`).
+7. Do not invent posters, guest names, venues, service times, or external URLs.
+8. Run `python3 -m pytest -q` (full suite, including `AT01-AT05` and `REG01-REG05`).
+9. Run `SITE_BASE_URL=<approved production URL> python3 build.py` and inspect `dist/sitemap.xml`, `dist/robots.txt`, canonical links, and event output.
+10. Submit changes through the content workflow; do not publish by editing `dist/`.
 
 ## Validation and compatibility notes
 
@@ -212,6 +214,8 @@ PY
 - Planner JSON contract: top-level `year`, `count`, and `events`. Declared year/count are checked against actual rows; year-crossing events may end in `year + 1`, and annual planners may include next-year dates within that window. JSON rows must be objects, declared year/count must be integers, and JSON input can infer an undeclared year from row dates only when all dated rows agree. CSV input requires `--source-year` when the year is not encoded.
 - Fixture guards are content-based (SHA-256 fingerprints, normalized row fingerprints, and explicit fixture metadata), not a hardcoded year exclusion. `events_2026` stays a fixture even when renamed, copied, or re-serialized.
 - Publishing rejects declared-count mismatches, unknown planner fields, fixture metadata, conflicting row `source_year` values, and unverified rows. Future-year calendar rows keep their planner `source_year` while dates are evaluated in `Africa/Kampala` by the event lifecycle.
-- Staging writes separate staged event records and a validation report; canonical `src/data/events.json` is untouched during dry runs.
+- Staging writes separate staged event records and a validation report; canonical `src/data/events.json` is untouched during dry runs. Staged output contains the additive proposed merge plus `coverage`, `source_sha256`, and `canonical_revision`; owner-added media, videos, links, and approval metadata are preserved.
+- Rolling imports compare event-level material fields and normalized business identities, not whole-file checksums. Unchanged rows from a later batch are skipped; missing records never delete canonical events; ambiguous duplicates, date/title changes, and session or recurring-programme rows are held for review.
+- Publication rechecks source and canonical fingerprints against the reviewed proposal, validates the full proposed events file through an isolated build, and atomically replaces local output only after validation succeeds.
 - Event lifecycle uses one normalized contract: explicit approved editorial state, permitted administrative state, permitted `published` flag, non-fixture, strict `publish_from`, then publication-opening and temporal boundaries. Unknown, contradictory, disallowed, and fixture states are excluded with diagnostics. Date-only events run from `00:00` on `date` to exclusive `00:00` on `end_date + 1 day`.
 - Ended events additionally require explicit `historical_approved: true`; missing, false, withheld, or malformed values keep the event out of `previous_events` and `archived_events` and all other public collections. `His Touch Worship Experience 2026` carries that single approval field without changing its date, time, posters, gallery, or links.

@@ -29,18 +29,33 @@ def _future_planner(tmp_path: Path) -> Path:
             {
                 "year": 2027,
                 "count": 2,
+                "coverage": {
+                    "scope": "partial",
+                    "start": "2027-01-01",
+                    "end": "2027-12-31",
+                },
                 "events": [
                     {
                         "activity": "Future Year Prayer",
                         "title": "Future Year Prayer",
                         "date": "2027-03-12",
                         "end_date": "2027-03-12",
+                        "media": {
+                            "poster": "assets/images/events/2026-10-19 20.36.21.jpeg",
+                            "poster_alt": "Future Year Prayer poster",
+                            "gallery": [],
+                        },
                     },
                     {
                         "activity": "Watch Night",
                         "title": "Watch Night",
                         "date": "2027-12-30",
                         "end_date": "2028-01-02",
+                        "media": {
+                            "poster": "assets/images/events/2026-10-19 20.36.21.jpeg",
+                            "poster_alt": "Watch Night poster",
+                            "gallery": [],
+                        },
                     },
                 ],
             }

@@ -8,6 +8,21 @@ on:
         required: false
         default: "src/data/events_2026.csv"
         type: string
+      coverage_scope:
+        description: "Optional confirmed coverage scope: partial or full"
+        required: false
+        default: ""
+        type: string
+      coverage_start:
+        description: "Optional inclusive coverage start date (YYYY-MM-DD)"
+        required: false
+        default: ""
+        type: string
+      coverage_end:
+        description: "Optional inclusive coverage end date (YYYY-MM-DD)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -48,8 +63,21 @@ jobs:
       - name: Run importer in dry-run mode
         env:
           INPUT_PATH: ${{ inputs.input_path }}
+          COVERAGE_SCOPE: ${{ inputs.coverage_scope }}
+          COVERAGE_START: ${{ inputs.coverage_start }}
+          COVERAGE_END: ${{ inputs.coverage_end }}
         run: |
-          python3 scripts/import_annual_planner.py --dry-run --input "$INPUT_PATH"
+          args=(--dry-run --input "$INPUT_PATH")
+          if [ -n "$COVERAGE_SCOPE" ]; then
+            args+=(--coverage "$COVERAGE_SCOPE")
+          fi
+          if [ -n "$COVERAGE_START" ]; then
+            args+=(--coverage-start "$COVERAGE_START")
+          fi
+          if [ -n "$COVERAGE_END" ]; then
+            args+=(--coverage-end "$COVERAGE_END")
+          fi
+          python3 scripts/import_annual_planner.py "${args[@]}"
 
       - name: Upload staged records
         uses: actions/upload-artifact@v4
