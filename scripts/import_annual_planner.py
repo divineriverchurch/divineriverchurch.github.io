@@ -1146,6 +1146,11 @@ def validate_publish_request(
 
 
 def _validate_candidate_build(proposed_events: list[dict[str, Any]]) -> tuple[bool, str]:
+    for event in proposed_events:
+        media = event.get("media") if isinstance(event, dict) else None
+        if not isinstance(media, dict) or not media.get("poster"):
+            event_id = event.get("id", "unknown") if isinstance(event, dict) else "unknown"
+            return False, f"Published event '{event_id}' requires a media object with poster."
     with tempfile.TemporaryDirectory(prefix="planner-build-") as temporary_directory:
         root = Path(temporary_directory)
         shutil.copy2(PROJECT_ROOT / "build.py", root / "build.py")

@@ -32,6 +32,26 @@
 
     </div>
 
+    {% else %}
+
+    <div
+        class="event-card__media event-card__media--placeholder"
+        data-event-poster-placeholder
+    >
+        {% if site.logo %}
+        <img
+            class="event-card__placeholder-logo"
+            src="{{ asset_url(site.logo) }}"
+            alt="{{ site.name }} logo"
+            loading="lazy"
+            decoding="async"
+        >
+        {% endif %}
+        <p class="event-card__placeholder-label">
+            Event poster coming soon
+        </p>
+    </div>
+
     {% endif %}
 
 

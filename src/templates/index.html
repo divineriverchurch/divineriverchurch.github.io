@@ -1108,22 +1108,44 @@
 
             <div class="home-event-feature">
 
+                {% set featured_poster = (featured_event.media.card_image or featured_event.media.poster) if featured_event.media else none %}
+
                 <article
-                    class="home-event-card{% if not featured_event.media or not featured_event.media.poster %} home-event-card--no-media{% endif %}"
+                    class="home-event-card{% if not featured_poster %} home-event-card--no-media{% endif %}"
                 >
 
-                    {% if featured_event.media and featured_event.media.poster %}
+                    {% if featured_poster %}
 
                     <div class="home-event-card__media">
 
                         <img
                             class="home-event-card__image"
-                            src="/{{ featured_event.media.poster }}"
-                            alt="{{ featured_event.media.poster_alt or featured_event.title }}"
+                            src="/{{ featured_poster }}"
+                            alt="{{ featured_event.media.card_image_alt or featured_event.media.poster_alt or featured_event.title }}"
                             loading="lazy"
                             decoding="async"
                         >
 
+                    </div>
+
+                    {% else %}
+
+                    <div
+                        class="home-event-card__media home-event-card__media--placeholder"
+                        data-home-event-poster-placeholder
+                    >
+                        {% if site.logo %}
+                        <img
+                            class="home-event-card__placeholder-logo"
+                            src="{{ asset_url(site.logo) }}"
+                            alt="{{ site.name }} logo"
+                            loading="lazy"
+                            decoding="async"
+                        >
+                        {% endif %}
+                        <p class="home-event-card__placeholder-label">
+                            Event poster coming soon
+                        </p>
                     </div>
 
                     {% endif %}

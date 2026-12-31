@@ -1064,6 +1064,10 @@ function initThanksgivingGallery() {
         "[data-thanksgiving-lightbox-image]"
     );
 
+    const loaderNode = dialog.querySelector(
+        "[data-thanksgiving-lightbox-loader]"
+    );
+
     const captionNode = dialog.querySelector(
         "[data-thanksgiving-lightbox-caption]"
     );
@@ -1103,6 +1107,29 @@ function initThanksgivingGallery() {
     let previousHtmlOverflow = "";
     let touchStart = null;
 
+    function setLoaderVisible(visible) {
+
+        if (loaderNode) {
+            loaderNode.hidden = !visible;
+        }
+
+        if (visible) {
+            imageNode.setAttribute("aria-busy", "true");
+        } else {
+            imageNode.removeAttribute("aria-busy");
+        }
+
+    }
+
+    function finishLoading() {
+
+        setLoaderVisible(false);
+
+    }
+
+    imageNode.addEventListener("load", finishLoading);
+    imageNode.addEventListener("error", finishLoading);
+
     function renderPhoto(index) {
 
         currentIndex = getThanksgivingWrapIndex(index, photos.length);
@@ -1113,6 +1140,7 @@ function initThanksgivingGallery() {
 
         const photo = photos[currentIndex];
 
+        setLoaderVisible(true);
         imageNode.src = photo.src;
         imageNode.alt = photo.alt || "";
 
@@ -1134,6 +1162,10 @@ function initThanksgivingGallery() {
             currentIndex,
             photos.length
         );
+
+        if (imageNode.complete) {
+            finishLoading();
+        }
 
     }
 
@@ -1177,6 +1209,7 @@ function initThanksgivingGallery() {
         isOpen = false;
         touchStart = null;
         unlockScroll();
+        setLoaderVisible(false);
         imageNode.removeAttribute("src");
         imageNode.removeAttribute("width");
         imageNode.removeAttribute("height");
@@ -1604,12 +1637,19 @@ document.addEventListener("DOMContentLoaded", () => {
         "[data-site-header]"
     );
 
+    const desktopQuery = window.matchMedia(
+        "(min-width: 1024px)"
+    );
+
 
     function setNavigationState(open) {
 
         if (!navToggle || !navigation) {
             return;
         }
+
+        const isDesktop = desktopQuery.matches;
+        const keepFocusable = open || isDesktop;
 
         navigation.dataset.open = String(open);
 
@@ -1622,16 +1662,31 @@ document.addEventListener("DOMContentLoaded", () => {
             String(open)
         );
 
+        navToggle.setAttribute(
+            "aria-label",
+            open
+                ? "Close navigation"
+                : "Open navigation"
+        );
+
+        if ("inert" in navigation) {
+            navigation.inert = !keepFocusable;
+        }
+
+        if (keepFocusable) {
+            navigation.removeAttribute("aria-hidden");
+        } else {
+            navigation.setAttribute("aria-hidden", "true");
+        }
+
         const label = navToggle.querySelector(
-            ".visually-hidden"
+            "[data-nav-toggle-label]"
         );
 
         if (label) {
-
             label.textContent = open
-                ? "Close navigation"
-                : "Open navigation";
-
+                ? "Close"
+                : "Menu";
         }
 
     }
@@ -1693,25 +1748,44 @@ document.addEventListener("DOMContentLoaded", () => {
         );
 
 
-        const desktopQuery = window.matchMedia(
-            "(min-width: 1024px)"
+        document.addEventListener(
+            "click",
+            (event) => {
+
+                if (
+                    navigation.dataset.open !== "true"
+                ) {
+                    return;
+                }
+
+                if (
+                    navigation.contains(event.target) ||
+                    navToggle.contains(event.target)
+                ) {
+                    return;
+                }
+
+                setNavigationState(
+                    false
+                );
+
+            }
         );
 
 
         desktopQuery.addEventListener(
             "change",
-            (event) => {
+            () => {
 
-                if (event.matches) {
-
-                    setNavigationState(
-                        false
-                    );
-
-                }
+                setNavigationState(
+                    false
+                );
 
             }
         );
+
+
+        setNavigationState(false);
 
     }
 

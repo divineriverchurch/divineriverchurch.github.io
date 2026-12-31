@@ -42,12 +42,36 @@
 
         <figure class="thanksgiving-lightbox__figure">
 
-            <img
-                class="thanksgiving-lightbox__image"
-                data-thanksgiving-lightbox-image
-                alt=""
-                decoding="async"
-            >
+            <div class="thanksgiving-lightbox__media">
+
+                <div
+                    class="thanksgiving-lightbox__loader"
+                    data-thanksgiving-lightbox-loader
+                    role="status"
+                    aria-live="polite"
+                    hidden
+                >
+                    {% if site.logo %}
+                    <img
+                        class="thanksgiving-lightbox__loader-logo"
+                        src="{{ asset_url(site.logo) }}"
+                        alt=""
+                        aria-hidden="true"
+                    >
+                    {% endif %}
+                    <span class="thanksgiving-lightbox__loader-text">
+                        Loading photo...
+                    </span>
+                </div>
+
+                <img
+                    class="thanksgiving-lightbox__image"
+                    data-thanksgiving-lightbox-image
+                    alt=""
+                    decoding="async"
+                >
+
+            </div>
 
             <figcaption
                 class="thanksgiving-lightbox__caption"

@@ -52,6 +52,11 @@ TEMPLATES_DIR = SRC_DIR / "templates"
 COMPONENTS_DIR = SRC_DIR / "components"
 DATA_DIR = SRC_DIR / "data"
 ASSETS_DIR = SRC_DIR / "assets"
+DEFAULT_SHARE_IMAGE = "assets/images/branding/og-share.jpg"
+DEFAULT_SHARE_IMAGE_ALT = (
+    "Divine River Church choir gathered for worship"
+)
+ROOT_FAVICON_ASSET = "assets/images/branding/favicon.ico"
 
 DIST_DIR = PROJECT_ROOT / "dist"
 
@@ -240,6 +245,14 @@ def asset_hash(relative_path: str | Path) -> str:
 def asset_url(relative_path: str | Path) -> str:
     relative = _normalise_asset_relative_path(relative_path)
     return f"/assets/{relative}?v={asset_hash(relative)}"
+
+
+def absolute_asset_url(
+    base_url: str,
+    relative_path: str | Path,
+) -> str:
+    relative = _normalise_asset_relative_path(relative_path)
+    return f"{base_url.rstrip('/')}/assets/{relative}"
 
 
 # ============================================================
@@ -2025,44 +2038,49 @@ def validate_events(
             "media"
         )
 
-        if not isinstance(
+        if media is None:
+            media = {}
+        elif not isinstance(
             media,
             dict,
         ):
             fail(
-                f"Event '{event_id}' requires "
-                "a media object."
+                f"Event '{event_id}' media "
+                "must be an object."
             )
 
-        poster = require_string(
-            media,
-            "poster",
-            (
-                f"Event '{event_id}' "
-                "media"
-            ),
-        )
+        poster = media.get("poster")
 
-        require_string(
-            media,
-            "poster_alt",
-            (
-                f"Event '{event_id}' "
-                "media"
-            ),
-        )
+        if poster is not None:
+            if (
+                not isinstance(poster, str)
+                or not poster.strip()
+            ):
+                fail(
+                    f"Event '{event_id}' media.poster "
+                    "must be a non-empty string."
+                )
 
-        # Confirm main poster exists in src/
-        poster_path = (
-            SRC_DIR
-            / poster
-        )
-
-        if not poster_path.exists():
-            fail(
-                f"Event '{event_id}' poster "
-                f"does not exist: {poster}"
+            require_string(
+                media,
+                "poster_alt",
+                (
+                    f"Event '{event_id}' "
+                    "media"
+                ),
             )
+
+            # Confirm configured poster exists in src/
+            poster_path = (
+                SRC_DIR
+                / poster
+            )
+
+            if not poster_path.exists():
+                fail(
+                    f"Event '{event_id}' poster "
+                    f"does not exist: {poster}"
+                )
 
         card_image = media.get("card_image")
 
@@ -3521,12 +3539,26 @@ def prepare_context(
         for photo in thanksgiving_gallery
     ]
 
+    base_url = resolve_base_url(
+        site_data.get(
+            "site",
+            {},
+        )
+    )
+
     return {
         # Global site information
         "site": site_data.get(
             "site",
             {},
         ),
+
+        # Default social sharing image
+        "default_og_image_url": absolute_asset_url(
+            base_url,
+            DEFAULT_SHARE_IMAGE,
+        ),
+        "default_og_image_alt": DEFAULT_SHARE_IMAGE_ALT,
 
         # Home-page configuration
         "home": home,
@@ -3582,12 +3614,7 @@ def prepare_context(
         "navigation": navigation,
 
         # Deployment metadata
-        "base_url": resolve_base_url(
-            site_data.get(
-                "site",
-                {},
-            )
-        ),
+        "base_url": base_url,
     }
 
 
@@ -3690,6 +3717,17 @@ def render_pages(
             )
         )
 
+        page_description = (
+            page.get("description")
+            or shared_context["site"].get("description")
+            or ""
+        )
+        og_image = page.get("og_image") or DEFAULT_SHARE_IMAGE
+        og_image_alt = (
+            page.get("og_image_alt")
+            or DEFAULT_SHARE_IMAGE_ALT
+        )
+
         context = {
             **shared_context,
             "current_page": (
@@ -3698,6 +3736,12 @@ def render_pages(
             ),
             "page_name": page["name"],
             "canonical_url": canonical_url,
+            "meta_description": page_description,
+            "og_image_url": absolute_asset_url(
+                shared_context["base_url"],
+                og_image,
+            ),
+            "og_image_alt": og_image_alt,
         }
 
         html = template.render(
@@ -3744,6 +3788,22 @@ def copy_assets() -> None:
         "COPIED: "
         f"{destination.relative_to(PROJECT_ROOT)}"
     )
+
+    favicon_source = ASSETS_DIR / Path(
+        ROOT_FAVICON_ASSET
+    ).relative_to("assets")
+
+    if not favicon_source.is_file():
+        fail(
+            f"Favicon not found: {favicon_source}"
+        )
+
+    shutil.copy2(
+        favicon_source,
+        DIST_DIR / "favicon.ico",
+    )
+
+    print("COPIED: dist/favicon.ico")
 
 
 # ============================================================
@@ -3916,6 +3976,10 @@ def generate_404(
         **shared_context,
         "current_page": "404",
         "page_name": "Page Not Found",
+        "meta_description": (
+            shared_context["site"].get("description")
+            or ""
+        ),
     }
 
     html = template.render(
@@ -3953,12 +4017,18 @@ def validate_output() -> None:
         DIST_DIR / "give" / "index.html",
         DIST_DIR / "contact" / "index.html",
         DIST_DIR / "404.html",
+        DIST_DIR / "favicon.ico",
         DIST_DIR / "robots.txt",
         DIST_DIR / "sitemap.xml",
         DIST_DIR / "_headers",
         DIST_DIR / "assets" / "css" / "main.css",
         DIST_DIR / "assets" / "css" / "responsive.css",
         DIST_DIR / "assets" / "js" / "main.js",
+        DIST_DIR / "assets" / "images" / "branding" / "favicon.ico",
+        DIST_DIR / "assets" / "images" / "branding" / "favicon-32x32.png",
+        DIST_DIR / "assets" / "images" / "branding" / "icon-192x192.png",
+        DIST_DIR / "assets" / "images" / "branding" / "apple-touch-icon.png",
+        DIST_DIR / "assets" / "images" / "branding" / "og-share.jpg",
     ]
 
     missing = [
