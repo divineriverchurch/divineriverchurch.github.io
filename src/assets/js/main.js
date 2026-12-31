@@ -1450,10 +1450,136 @@ const thanksgivingGalleryApi = {
 };
 
 
+const BIBLE_ARTWORK_STATES = Object.freeze({
+    STATIC: "static",
+    PAUSED: "paused",
+    PLAYING: "playing"
+});
+
+const BIBLE_ARTWORK_INITIAL_STATE = Object.freeze({
+    hasUserPaused: false,
+    webMAvailable: true,
+    posterAvailable: true
+});
+
+function reduceBibleArtworkState(state, event) {
+    const current = state && typeof state === "object"
+        ? state
+        : BIBLE_ARTWORK_INITIAL_STATE;
+
+    if (!event || typeof event.type !== "string") {
+        return current;
+    }
+
+    switch (event.type) {
+        case "manual-pause":
+            return { ...current, hasUserPaused: true };
+        case "manual-play":
+            return { ...current, hasUserPaused: false };
+        case "webm-error":
+            return { ...current, webMAvailable: false };
+        case "poster-error":
+            return { ...current, posterAvailable: false };
+        case "source-ready":
+            return {
+                ...current,
+                webMAvailable: true,
+                posterAvailable: true
+            };
+        default:
+            return current;
+    }
+}
+
+function getBibleArtworkPlaybackPolicy(state, conditions) {
+    const current = state && typeof state === "object"
+        ? state
+        : BIBLE_ARTWORK_INITIAL_STATE;
+
+    const options = conditions && typeof conditions === "object"
+        ? conditions
+        : {};
+
+    const {
+        reducedMotion = false,
+        saveData = false,
+        effectiveType = "",
+        isOffScreen = false,
+        isHidden = false,
+        hasAnimatedSource = current.webMAvailable !== false,
+        hasPoster = current.posterAvailable !== false
+    } = options;
+
+    const connectionType = String(effectiveType || "").toLowerCase();
+    const dataSaver = saveData === true ||
+        connectionType === "slow-2g" ||
+        connectionType === "2g";
+
+    if (reducedMotion === true || dataSaver) {
+        return {
+            state: BIBLE_ARTWORK_STATES.STATIC,
+            shouldPlay: false,
+            showControls: false,
+            reason: reducedMotion ? "reduced-motion" : "data-saver"
+        };
+    }
+
+    if (hasAnimatedSource !== true || hasPoster !== true) {
+        return {
+            state: BIBLE_ARTWORK_STATES.STATIC,
+            shouldPlay: false,
+            showControls: false,
+            reason: "missing-media-or-poster"
+        };
+    }
+
+    if (isOffScreen === true) {
+        return {
+            state: BIBLE_ARTWORK_STATES.PAUSED,
+            shouldPlay: false,
+            showControls: true,
+            reason: "off-screen"
+        };
+    }
+
+    if (isHidden === true) {
+        return {
+            state: BIBLE_ARTWORK_STATES.PAUSED,
+            shouldPlay: false,
+            showControls: true,
+            reason: "tab-hidden"
+        };
+    }
+
+    if (current.hasUserPaused === true) {
+        return {
+            state: BIBLE_ARTWORK_STATES.PAUSED,
+            shouldPlay: false,
+            showControls: true,
+            reason: "manual-pause"
+        };
+    }
+
+    return {
+        state: BIBLE_ARTWORK_STATES.PLAYING,
+        shouldPlay: true,
+        showControls: true,
+        reason: "autoplay"
+    };
+}
+
+const bibleArtworkApi = {
+    BIBLE_ARTWORK_STATES,
+    BIBLE_ARTWORK_INITIAL_STATE,
+    reduceBibleArtworkState,
+    getBibleArtworkPlaybackPolicy
+};
+
 if (typeof module !== "undefined" && module.exports) {
     module.exports = {
         ...programmeVisibilityApi,
-        ...thanksgivingGalleryApi
+        ...thanksgivingGalleryApi,
+        ...bibleArtworkApi
     };
 }
 
@@ -3472,9 +3598,131 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
 
-    initComingUpNext();
+    /*
+        C4 - Bible artwork animated WebM controller (future drop-in).
 
+        The template renders this markup only when an approved animated
+        WebM + WebP poster pair is configured. With the current static
+        fallback there is no [data-bible-artwork-video], so this returns
+        immediately and no video or control request is made.
+    */
+    function initBibleArtwork() {
+        const video = document.querySelector("[data-bible-artwork-video]");
+        if (!video) {
+            return;
+        }
+
+        const art = video.closest(".bible-artwork__art");
+        const toggle = document.querySelector("[data-bible-artwork-toggle]");
+        const poster = art ? art.querySelector(".bible-artwork__poster") : null;
+
+        let state = { ...BIBLE_ARTWORK_INITIAL_STATE };
+        let offScreen = false;
+        const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+        const connection = navigator.connection || navigator.mozConnection || null;
+
+        const readConnection = () => ({
+            saveData: Boolean(connection && connection.saveData),
+            effectiveType: connection && connection.effectiveType ? connection.effectiveType : ""
+        });
+
+        const apply = () => {
+            const conn = readConnection();
+            const policy = getBibleArtworkPlaybackPolicy(state, {
+                reducedMotion: reducedMotionQuery.matches,
+                saveData: conn.saveData,
+                effectiveType: conn.effectiveType,
+                isOffScreen: offScreen,
+                isHidden: document.hidden,
+                hasAnimatedSource: state.webMAvailable,
+                hasPoster: state.posterAvailable
+            });
+
+            if (art) {
+                art.classList.toggle("is-static", policy.state === BIBLE_ARTWORK_STATES.STATIC);
+            }
+
+            if (policy.state === BIBLE_ARTWORK_STATES.STATIC) {
+                if (!video.paused) {
+                    video.pause();
+                }
+                if (toggle) {
+                    toggle.hidden = true;
+                }
+                return;
+            }
+
+            if (toggle) {
+                toggle.hidden = false;
+                const playing = policy.state === BIBLE_ARTWORK_STATES.PLAYING;
+                toggle.textContent = playing ? "Pause" : "Play";
+                toggle.setAttribute("aria-pressed", String(playing));
+            }
+
+            if (policy.shouldPlay) {
+                const result = video.play();
+                if (result && typeof result.catch === "function") {
+                    result.catch(() => {
+                        if (!video.paused) {
+                            video.pause();
+                        }
+                    });
+                }
+            } else if (!video.paused) {
+                video.pause();
+            }
+        };
+
+        if (toggle) {
+            toggle.addEventListener("click", () => {
+                if (video.paused) {
+                    state = reduceBibleArtworkState(state, { type: "manual-play" });
+                    const result = video.play();
+                    if (result && typeof result.catch === "function") {
+                        result.catch(() => {
+                            state = reduceBibleArtworkState(state, { type: "manual-pause" });
+                            apply();
+                        });
+                    }
+                } else {
+                    state = reduceBibleArtworkState(state, { type: "manual-pause" });
+                    video.pause();
+                    apply();
+                }
+            });
+        }
+
+        if ("IntersectionObserver" in window && art) {
+            const artworkObserver = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    offScreen = !entry.isIntersecting;
+                    apply();
+                });
+            }, { threshold: 0.01 });
+            artworkObserver.observe(art);
+        }
+
+        document.addEventListener("visibilitychange", apply);
+        reducedMotionQuery.addEventListener("change", apply);
+
+        video.addEventListener("error", () => {
+            state = reduceBibleArtworkState(state, { type: "webm-error" });
+            apply();
+        });
+
+        if (poster) {
+            poster.addEventListener("error", () => {
+                state = reduceBibleArtworkState(state, { type: "poster-error" });
+                apply();
+            });
+        }
+
+        apply();
+    }
+
+    initComingUpNext();
     initThanksgivingGallery();
+    initBibleArtwork();
 
 
     // ========================================================

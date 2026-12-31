@@ -72,6 +72,42 @@
         href="{{ asset_url('css/responsive.css') }}"
     >
 
+    <noscript>
+        <style>
+            /*
+                C4 - No-JS mobile navigation fallback.
+
+                The header toggle markup is intentionally unchanged.
+                When JavaScript is unavailable, the drawer is shown
+                directly below the header and the toggle is hidden so
+                the mobile navigation remains readable and usable.
+            */
+            @media (max-width: 1023px) {
+
+                .site-header__inner {
+                    flex-wrap: wrap;
+                }
+
+                .site-nav {
+                    display: block !important;
+                    position: static !important;
+                    flex: 1 0 100%;
+                    order: 3;
+                    margin-top: 12px;
+                    opacity: 1 !important;
+                    visibility: visible !important;
+                    pointer-events: auto !important;
+                    transform: none !important;
+                }
+
+                .nav-toggle {
+                    display: none !important;
+                }
+
+            }
+        </style>
+    </noscript>
+
     {% block head %}{% endblock %}
 </head>
 

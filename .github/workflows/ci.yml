@@ -55,6 +55,9 @@ jobs:
       - name: Run lightbox Node tests
         run: node --test tests/test_lightbox.js
 
+      - name: Run artwork motion Node tests
+        run: node --test tests/test_artwork_motion.js
+
       - name: Parse workflow YAML
         run: |
           python - <<'PY'

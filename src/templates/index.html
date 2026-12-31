@@ -141,7 +141,7 @@
 
 {% if home.vision_mission.published %}
 
-<section class="section home-section">
+<section class="section home-section home-vision-mission">
 
     <div class="container">
 
@@ -200,15 +200,297 @@
                 {% endif %}
 
             </article>
+{% endif %}
 
-            {% endif %}
 
+        </div>
+
+
+            <div
+                class="home-vision-mission__river-divider"
+                aria-hidden="true"
+            >
+
+                <svg
+                    viewBox="0 0 260 48"
+                    preserveAspectRatio="none"
+                    focusable="false"
+                >
+
+                    <path
+                        d="M0 24C45 8 90 40 130 24s85-16 130-8v32H0z"
+                        fill="currentColor"
+                        opacity="0.28"
+                    ></path>
+
+                </svg>
+
+            </div>
+
+    </div>
+
+</section>
+
+
+{% endif %}
+
+
+{#-
+    C4 BIBLE ARTWORK - STATIC FALLBACK AND DROP-IN HOOK
+    ====================================================
+
+    No approved transparent Bible-water WebM/WebP master exists
+    yet, so the static branch renders a crisp inline SVG: an open
+    scripture-pages motif with a clear-blue water curve. There is
+    no <video>, no poster request and no Pause/Play control while
+    this branch is active.
+
+    When the owner supplies the approved assets, set
+    home.bible_artwork.animated = true (for example in
+    src/data/site.json) and place:
+
+      /assets/images/bible-artwork/bible-water.webm   (~8s, ~1 MB, alpha)
+      /assets/images/bible-artwork/poster.webp         (static poster)
+
+    The animated branch below is the drop-in target. main.js then
+    applies the playback policy: reduced motion and saveData/slow
+    connections stay still; playback pauses off-screen and when the
+    tab is hidden; a manual pause stays paused until Play is pressed
+    again; and a WebM error falls back to this static SVG.
+
+    The static SVG is intentionally inline so the fallback has zero
+    missing asset references and works before the video master exists.
+-#}
+
+{% if home.bible_artwork and home.bible_artwork.animated %}
+
+<div
+    class="section bible-artwork-section"
+    aria-labelledby="bible-artwork-title"
+>
+
+    <div class="container">
+
+        <div class="bible-artwork__inner">
+
+            <div class="bible-artwork__copy">
+
+                <p class="home-section__eyebrow">
+                    Scripture
+                </p>
+
+                <h2 id="bible-artwork-title">
+                    Open the Word
+                </h2>
+
+                <p>
+                    A quiet visual for the rhythm of prayer and
+                    reflection at Divine River Church.
+                </p>
+
+            </div>
+
+
+            <div class="bible-artwork__art">
+
+                <img
+                    class="bible-artwork__poster"
+                    src="/assets/images/bible-artwork/poster.webp"
+                    alt=""
+                    aria-hidden="true"
+                >
+
+
+                <video
+                    class="bible-artwork__video"
+                    autoplay
+                    muted
+                    loop
+                    playsinline
+                    preload="metadata"
+                    data-bible-artwork-video
+                    aria-label="Gentle water and scripture artwork"
+                >
+
+                    <source
+                        src="/assets/images/bible-artwork/bible-water.webm"
+                        type="video/webm"
+                    >
+
+                </video>
+
+
+                <div class="bible-artwork__controls">
+
+                    <button
+                        class="button button--secondary bible-artwork__toggle"
+                        type="button"
+                        data-bible-artwork-toggle
+                        aria-pressed="false"
+                    >
+                        Pause
+                    </button>
+
+                </div>
+
+            </div>
 
         </div>
 
     </div>
 
-</section>
+</div>
+
+
+{% else %}
+
+<div
+    class="section bible-artwork-section"
+    aria-labelledby="bible-artwork-title"
+>
+
+    <div class="container">
+
+        <div class="bible-artwork__inner">
+
+            <div class="bible-artwork__copy">
+
+                <p class="home-section__eyebrow">
+                    Scripture
+                </p>
+
+                <h2 id="bible-artwork-title">
+                    Open the Word
+                </h2>
+
+                <p>
+                    A quiet visual for the rhythm of prayer and
+                    reflection at Divine River Church.
+                </p>
+
+            </div>
+
+
+            <div class="bible-artwork__art" aria-hidden="true">
+
+                <svg
+                    class="bible-artwork__svg"
+                    viewBox="0 0 520 360"
+                    focusable="false"
+                >
+
+                    <rect
+                        width="520"
+                        height="360"
+                        rx="24"
+                        fill="#F8FAFF"
+                    ></rect>
+
+
+                    <path
+                        d="M0 286C96 244 176 322 276 286s196-58 244-22v96H0z"
+                        fill="#7FA8FF"
+                        opacity="0.28"
+                    ></path>
+
+
+                    <path
+                        d="M0 312C110 276 210 336 320 306s190-30 200-8v62H0z"
+                        fill="#2E2B7A"
+                        opacity="0.12"
+                    ></path>
+
+
+                    <path
+                        d="M120 236c52-42 228-42 280 0"
+                        fill="none"
+                        stroke="#C9A227"
+                        stroke-width="4"
+                        stroke-linecap="round"
+                        opacity="0.6"
+                    ></path>
+
+
+                    <path
+                        d="M44 128h202c-18-24-52-36-101-36S62 104 44 128z"
+                        fill="#FFFFFF"
+                        stroke="#2E2B7A"
+                        stroke-width="3"
+                        stroke-linejoin="round"
+                    ></path>
+
+
+                    <path
+                        d="M476 128H274c18-24 52-36 101-36s83 12 101 36z"
+                        fill="#FFFFFF"
+                        stroke="#2E2B7A"
+                        stroke-width="3"
+                        stroke-linejoin="round"
+                    ></path>
+
+
+                    <path
+                        d="M260 92v196"
+                        stroke="#2E2B7A"
+                        stroke-width="3"
+                        stroke-linecap="round"
+                        opacity="0.55"
+                    ></path>
+
+
+                    <g fill="#2E2B7A" opacity="0.28">
+
+                        <rect x="72" y="150" width="150" height="10" rx="5"></rect>
+                        <rect x="72" y="174" width="120" height="10" rx="5"></rect>
+                        <rect x="72" y="198" width="140" height="10" rx="5"></rect>
+
+                        <rect x="306" y="150" width="140" height="10" rx="5"></rect>
+                        <rect x="306" y="174" width="110" height="10" rx="5"></rect>
+                        <rect x="306" y="198" width="130" height="10" rx="5"></rect>
+
+                    </g>
+
+
+                    <path
+                        d="M252 118h16v78l-8-10-8 10z"
+                        fill="#C9A227"
+                    ></path>
+
+                </svg>
+
+
+                <div class="bible-artwork__river" aria-hidden="true">
+
+                    <svg
+                        viewBox="0 0 520 72"
+                        preserveAspectRatio="none"
+                        focusable="false"
+                    >
+
+                        <path
+                            d="M0 26C90 6 180 46 280 26s190-20 240-6v52H0z"
+                            fill="currentColor"
+                            opacity="0.22"
+                        ></path>
+
+
+                        <path
+                            d="M0 44C110 22 210 62 320 44s190-18 200-4v32H0z"
+                            fill="currentColor"
+                            opacity="0.14"
+                        ></path>
+
+                    </svg>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
 
 {% endif %}
 

@@ -1445,3 +1445,42 @@
     }
 
 }
+
+
+/* =========================================================
+   C4 - Calm Motion Responsive Adjustments
+   ========================================================= */
+
+@media (max-width: 900px) {
+
+    .bible-artwork__inner {
+        grid-template-columns: 1fr;
+    }
+
+
+    .bible-artwork__art {
+        justify-self: start;
+
+        max-width: 640px;
+    }
+
+
+    .home-vision-mission__river-divider {
+        margin-top: var(--space-4);
+    }
+
+}
+
+
+@media (max-width: 639px) {
+
+    .bible-artwork-section {
+        padding-block: var(--space-3);
+    }
+
+
+    .bible-artwork__copy p {
+        font-size: var(--font-size-base);
+    }
+
+}

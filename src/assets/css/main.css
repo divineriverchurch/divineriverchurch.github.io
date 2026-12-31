@@ -367,6 +367,20 @@ html[data-theme="dark"] .section {
     color: var(--color-primary-text);
 }
 
+/*
+    C4 - Restrained button colour transitions.
+
+    Primary and secondary buttons share the same 200 ms
+    colour/border/background easing. Layout-heavy transforms
+    stay short and are disabled under reduced motion.
+*/
+
+.button,
+.button--primary,
+.button--secondary {
+    transition-duration: 200ms;
+}
+
 
 /* ---------- Cards ---------- */
 
@@ -639,7 +653,7 @@ html[data-theme="dark"] .header-inner {
     right: 0;
     z-index: 999;
 
-    display: none;
+    display: block;
 
     margin-top: 8px;
     padding: 14px;
@@ -653,6 +667,25 @@ html[data-theme="dark"] .header-inner {
     backdrop-filter: blur(16px);
 
     box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
+
+    /*
+        C4 - Calm mobile drawer opening/closing.
+
+        The drawer stays in the DOM but is hidden from
+        focus and assistive technology when closed. The
+        visibility delay keeps the closing transition
+        readable before the drawer is removed from Tab.
+    */
+
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate3d(0, -8px, 0);
+
+    transition:
+        opacity 180ms ease,
+        transform 180ms ease,
+        visibility 0s linear 180ms;
 }
 
 html[data-theme="dark"] .site-nav {
@@ -664,7 +697,15 @@ html[data-theme="dark"] .site-nav {
 }
 
 .site-nav[data-open="true"] {
-    display: block;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0);
+
+    transition:
+        opacity 180ms ease,
+        transform 180ms ease,
+        visibility 0s;
 }
 
 .site-nav__list {
@@ -847,10 +888,15 @@ html[data-theme="dark"] .theme-switch [data-theme-choice].is-active {
     }
 
     .site-nav,
-    html[data-theme="dark"] .site-nav {
+        html[data-theme="dark"] .site-nav {
         position: static;
 
         display: block;
+
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transform: none;
 
         margin: 0 auto;
         padding: 0;
@@ -3033,6 +3079,47 @@ html[data-theme="dark"] .home-live-times__row {
 }
 
 
+/*
+    C4 - Sermon card lift.
+
+    A 3 px lift and a soft shadow on desktop hover and
+    keyboard focus. The selector stays scoped to closed
+    cards so an open sermon card does not drift.
+*/
+
+@media (hover: hover) and (pointer: fine) {
+
+    .sermon-card:not(.is-open):hover {
+        transform: translateY(-3px);
+
+        box-shadow:
+            0 0.75rem 1.6rem
+            rgba(0, 0, 0, 0.10);
+    }
+
+}
+
+
+.sermon-card:not(.is-open):focus-within {
+    transform: translateY(-3px);
+
+    box-shadow:
+        0 0.75rem 1.6rem
+        rgba(0, 0, 0, 0.10);
+}
+
+
+html[data-theme="dark"]
+.sermon-card:not(.is-open):hover,
+
+html[data-theme="dark"]
+.sermon-card:not(.is-open):focus-within {
+    box-shadow:
+        0 0.75rem 1.6rem
+        rgba(3, 7, 18, 0.45);
+}
+
+
 /* ---------- Media Stage ---------- */
 
 .sermon-card__stage {
@@ -4517,7 +4604,58 @@ html[data-theme="dark"] .home-live-times__row {
    Expanded Content
    ========================================================= */
 
+/*
+    C4 - Smooth event card expand/collapse.
+
+    The outer element is a single-row grid. The row animates
+    between 0fr and 1fr over 250 ms while the inner wrapper
+    clips its content. Native <details> behaviour, aria-expanded,
+    Escape/close focus handling and the previous-event carousel
+    are untouched; this only adds motion to the open state.
+*/
+
 .event-card__expanded {
+    display: grid;
+
+    grid-template-rows: 0fr;
+
+    width: 100%;
+
+    visibility: hidden;
+    opacity: 0;
+
+    /*
+        Override the browser's collapsed-details content hiding so
+        the row can animate. The inner wrapper and visibility keep
+        closed content clipped and unfocusable.
+    */
+    content-visibility: visible;
+
+    transition:
+        grid-template-rows 250ms ease,
+        opacity 250ms ease,
+        visibility 0s linear 250ms;
+}
+
+
+.event-card__details[open] > .event-card__expanded {
+    grid-template-rows: 1fr;
+
+    visibility: visible;
+    opacity: 1;
+
+    transition:
+        grid-template-rows 250ms ease,
+        opacity 250ms ease,
+        visibility 0s;
+}
+
+
+.event-card__expanded-inner {
+    min-height: 0;
+
+    overflow: hidden;
+
     padding:
         0
         var(--space-5)
@@ -4525,7 +4663,7 @@ html[data-theme="dark"] .home-live-times__row {
 }
 
 
-.event-card__expanded::before {
+.event-card__expanded-inner::before {
     content: "";
 
     display: block;
@@ -4915,7 +5053,7 @@ html[data-theme="dark"]
 @media (max-width: 639px) {
 
     .event-card__summary-content,
-    .event-card__expanded,
+    .event-card__expanded-inner,
     .event-card__information {
         padding-left: var(--space-4);
         padding-right: var(--space-4);
@@ -6424,6 +6562,272 @@ html[data-theme="dark"] .home-hero-card__service {
 }
 
 
+/* =========================================================
+   C4 - CALM ANIMATIONS, RIVER DIVIDERS, STATIC ARTWORK
+   ========================================================= */
+
+
+/* ---------- Vision and Mission Reveal ---------- */
+
+/*
+    The existing one-time IntersectionObserver in main.js adds
+    .reveal to every main section except the hero. This rule gives
+    the Vision and Mission section a gentler, slightly delayed
+    fade while keeping the same single observer and the same
+    no-JS/reduced-motion visibility guarantees.
+*/
+
+.home-vision-mission.reveal {
+    transition-duration: 700ms;
+    transition-delay: 40ms;
+}
+
+
+/* ---------- Limited Animated River Dividers ---------- */
+
+/*
+    Exactly two homepage dividers drift slowly. All other
+    decorative dividers stay static. Only transform and opacity
+    are animated, so no layout is repeated.
+
+    1. Bible artwork water band
+    2. Vision and Mission section-transition divider
+*/
+
+@keyframes c4-bible-river-drift {
+    0% {
+        transform: translate3d(0, 0, 0);
+        opacity: 0.88;
+    }
+
+    50% {
+        transform: translate3d(-18px, 4px, 0);
+        opacity: 1;
+    }
+
+    100% {
+        transform: translate3d(0, 0, 0);
+        opacity: 0.88;
+    }
+}
+
+
+@keyframes c4-section-divider-drift {
+    0% {
+        transform: translate3d(0, 0, 0);
+    }
+
+    50% {
+        transform: translate3d(14px, -3px, 0);
+    }
+
+    100% {
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+
+.bible-artwork__river,
+.home-vision-mission__river-divider {
+    color: var(--color-primary);
+
+    overflow: hidden;
+}
+
+
+.bible-artwork__river {
+    animation: c4-bible-river-drift 18s ease-in-out infinite;
+}
+
+
+.home-vision-mission__river-divider {
+    animation: c4-section-divider-drift 14s ease-in-out infinite;
+}
+
+
+.bible-artwork__river svg,
+.home-vision-mission__river-divider svg {
+    display: block;
+
+    width: 100%;
+    height: auto;
+}
+
+
+/* ---------- Bible Artwork Static Fallback ---------- */
+
+.bible-artwork-section {
+    padding-block: clamp(18px, 3vw, 30px);
+}
+
+
+.bible-artwork__inner {
+    display: grid;
+
+    grid-template-columns:
+        minmax(0, 0.9fr)
+        minmax(0, 1.1fr);
+
+    gap: clamp(18px, 4vw, 42px);
+
+    align-items: center;
+}
+
+
+.bible-artwork__copy {
+    max-width: 46ch;
+}
+
+
+.bible-artwork__copy p {
+    margin-bottom: 0;
+
+    color: var(--color-text-muted);
+
+    font-size: var(--font-size-lg);
+}
+
+
+.bible-artwork__art {
+    width: 100%;
+    max-width: 520px;
+
+    justify-self: end;
+
+    overflow: hidden;
+
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-lg);
+
+    background: var(--surface-card);
+
+    box-shadow:
+        0 14px 34px
+        rgba(30, 58, 138, 0.10);
+}
+
+
+.bible-artwork__svg {
+    display: block;
+
+    width: 100%;
+    height: auto;
+}
+
+
+.bible-artwork__poster,
+.bible-artwork__video {
+    display: block;
+
+    width: 100%;
+    height: auto;
+}
+
+
+.bible-artwork__poster {
+    display: none;
+}
+
+
+.bible-artwork__video {
+    aspect-ratio: 520 / 360;
+
+    object-fit: cover;
+
+    background: #0b1020;
+}
+
+
+.bible-artwork__controls {
+    display: flex;
+
+    justify-content: center;
+
+    gap: var(--space-2);
+
+    padding: var(--space-2);
+}
+
+
+.bible-artwork__toggle {
+    min-height: 40px;
+}
+
+
+.bible-artwork__art.is-static .bible-artwork__video,
+.bible-artwork__art.is-static .bible-artwork__controls {
+    display: none;
+}
+
+
+.bible-artwork__art.is-static .bible-artwork__poster {
+    display: block;
+}
+
+
+.bible-artwork__river {
+    border-top: 1px solid var(--color-border);
+}
+
+
+html[data-theme="dark"] .bible-artwork__art {
+    box-shadow:
+        0 16px 40px
+        rgba(3, 7, 18, 0.48);
+}
+
+
+.home-vision-mission__river-divider {
+    width: min(260px, 60%);
+
+    margin: var(--space-5) auto 0;
+}
+
+
+/* ---------- C4: Reduced-Motion Overrides ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .home-vision-mission.reveal {
+        transition-duration: 0.01ms !important;
+        transition-delay: 0ms !important;
+    }
+
+    .bible-artwork__river,
+    .home-vision-mission__river-divider {
+        animation: none !important;
+
+        transform: none !important;
+
+        opacity: 1 !important;
+    }
+
+    .sermon-card,
+    .sermon-card__thumbnail {
+        transform: none !important;
+
+        transition: none !important;
+    }
+
+    .site-nav,
+    .site-nav[data-open="true"] {
+        transition: none !important;
+    }
+
+    .event-card__expanded,
+    .event-card__details[open] > .event-card__expanded {
+        transition: none !important;
+    }
+
+    .button,
+    .button--primary,
+    .button--secondary {
+        transition: none !important;
+    }
+
+}
+
+
 .thanksgiving-home-section__intro {
     margin-top: var(--space-2);
     margin-bottom: 0;
@@ -6515,9 +6919,21 @@ html[data-theme="dark"] .thanksgiving-photo-card:hover {
     transition: transform var(--transition-normal);
 }
 
-.thanksgiving-photo-card__link:hover .thanksgiving-photo-card__image,
-.thanksgiving-photo-card__link:focus-visible .thanksgiving-photo-card__image {
-    transform: scale(1.025);
+/*
+    C4 - Thanksgiving photo hover zoom.
+
+    3% desktop hover/focus zoom only on hover-capable
+    fine-pointer devices, so touch does not stick. The
+    existing face-safe object-position is preserved.
+*/
+
+@media (hover: hover) and (pointer: fine) {
+
+    .thanksgiving-photo-card__link:hover .thanksgiving-photo-card__image,
+    .thanksgiving-photo-card__link:focus-visible .thanksgiving-photo-card__image {
+        transform: scale(1.03);
+    }
+
 }
 
 .thanksgiving-photo-card__caption {
